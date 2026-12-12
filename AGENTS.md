@@ -136,9 +136,9 @@ What the SDKs are: [README.md](README.md). This file covers how they are built.
   then run the Android release workflow on `main` with the version. It checks the version, the
   notes, that the tag is new, and that CI passed on the commit; builds both artifacts with sources
   and javadoc; signs them and publishes them to Maven Central through Central Portal, refusing a
-  version that is there already; then tags `android-<version>` and publishes the release. A
-  version on Maven Central can never be changed or deleted, so a broken one is followed by the
-  next patch version.
+  version that is there already from another build; then tags `android-<version>` and publishes
+  the release. A version on Maven Central can never be changed or deleted, so a broken one is
+  followed by the next patch version.
 - A release's notes are the section of `CHANGELOG.md` headed by its tag (`## 0.2.0`,
   `## android-0.2.0`), with wrapped lines joined (`scripts/release-notes <tag>`). They are written
   for publishers and never refer to VeraHub's repository (an issue, a pull request, a commit); the
@@ -167,9 +167,12 @@ What the SDKs are: [README.md](README.md). This file covers how they are built.
   version once released is never released again, also after deleting it.
 - A run drafts the release, tags, then publishes the draft. A run that failed before the tag
   leaves a draft to delete; one that failed after it leaves a tag that stays and a draft the
-  operator publishes (`gh release edit <tag> --draft=false --verify-tag`). An Android release
-  that published to Maven Central but failed before the tag is finished with "Re-run failed
-  jobs", which only tags.
+  operator publishes (`gh release edit <tag> --draft=false --verify-tag`, with `--latest=false`
+  for an `android-*` tag: "Latest" stays the Swift package). An Android release whose upload
+  Central Portal accepted but that failed later is finished with "Re-run failed jobs" once Central
+  shows the version published: `publish` finds exactly that build's files on Maven Central and
+  succeeds without uploading, then `release` tags. Never "Re-run all jobs" then: it builds again,
+  and a new build need not match the published bytes, which `publish` then refuses.
 - Not enforced:
   - Agents work with the operator's GitHub account, which is the release reviewer and an
     administrator, so nothing technical stops an agent from approving a release run: agents

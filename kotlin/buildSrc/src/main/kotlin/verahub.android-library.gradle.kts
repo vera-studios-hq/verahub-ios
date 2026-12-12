@@ -105,11 +105,13 @@ publishing {
           developer {
             name = "Vera Studios GmbH"
             organization = "Vera Studios GmbH"
+            url = "https://github.com/vera-studios-hq/verahub-sdk"
           }
         }
         scm {
           url = "https://github.com/vera-studios-hq/verahub-sdk"
           connection = "scm:git:https://github.com/vera-studios-hq/verahub-sdk.git"
+          developerConnection = "scm:git:ssh://git@github.com/vera-studios-hq/verahub-sdk.git"
         }
       }
     }

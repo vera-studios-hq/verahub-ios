@@ -44,8 +44,8 @@ shows. This version breaks code written for 0.1.0.
   own fails the call as `unexpected`. Either way the next call asks the callback again, and the
   client's background sends pause as after any callback failure.
 - The log names each request by the path it was sent to.
-- The Kotlin SDK for Android has the same features at this version, on Maven Central as
-  `io.verahub:verahub-android` (README).
+- The Kotlin SDK for Android has the same features at this version; until it is on Maven Central,
+  build it from the release's tag (README).
 
 ## 0.1.0
 

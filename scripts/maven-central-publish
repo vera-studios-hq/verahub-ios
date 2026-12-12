@@ -78,7 +78,7 @@ case "${published[*]}" in
   exit 0
   ;;
 *)
-  echo "::error::Only part of version $version is on Maven Central (${artifacts[*]}: ${published[*]})"
+  echo "::error::Only part of version $version is on Maven Central (${artifacts[*]}: ${published[*]}); if a deployment of it is still publishing, finish this run with \"Re-run failed jobs\" later"
   exit 1
   ;;
 esac

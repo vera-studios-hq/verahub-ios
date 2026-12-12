@@ -107,7 +107,7 @@ jobs:
           export GNUPGHOME="$RUNNER_TEMP/gnupg"
           install -d -m 700 "$GNUPGHOME"
           # The agent holds the unlocked key: stop it and remove the key however the step ends.
-          trap 'gpgconf --kill gpg-agent; rm -rf "$GNUPGHOME"' EXIT
+          trap 'gpgconf --kill gpg-agent || true; rm -rf "$GNUPGHOME"' EXIT
           gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --import \
             3<<<"$MAVEN_SIGNING_KEY_PASSWORD" <<<"$MAVEN_SIGNING_KEY"
           scripts/maven-central-bundle "$RUNNER_TEMP/repository" "$VERSION" "$RUNNER_TEMP/bundle.zip"

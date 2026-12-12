@@ -23,14 +23,17 @@ token="$(printf '%s:%s' "$MAVEN_CENTRAL_USERNAME" "$MAVEN_CENTRAL_PASSWORD" | ba
 # GitHub masks the secrets but not what is made of them.
 if [[ -n "${GITHUB_ACTIONS:-}" ]]; then echo "::add-mask::$token"; fi
 # The token goes to curl through its config on stdin, never on its command line. Only reads are
-# retried: a repeated upload would be a second deployment of the version.
+# retried: a repeated upload would be a second deployment of the version. A retried read fails
+# with --fail: with --fail-with-body curl would print the body of a failed attempt before the
+# retry's, and jq could not parse both. The upload fails with --fail-with-body, to show Central's
+# reason.
 central() {
-  curl --silent --show-error --fail-with-body --config - "$@" \
+  curl --silent --show-error --config - "$@" \
     <<<"header = \"Authorization: Bearer $token\""
 }
 
 for artifact in "${artifacts[@]}"; do
-  response="$(central --retry 3 "$api/published?namespace=io.verahub&name=$artifact&version=$version")"
+  response="$(central --fail --retry 3 "$api/published?namespace=io.verahub&name=$artifact&version=$version")"
   published="$(jq -r .published <<<"$response")"
   case "$published" in
   false) ;;
@@ -46,7 +49,7 @@ for artifact in "${artifacts[@]}"; do
 done
 
 # AUTOMATIC: Central Portal publishes the deployment once it is valid, with no step in its UI.
-if ! deployment="$(central --request POST --form "bundle=@$bundle" \
+if ! deployment="$(central --fail-with-body --request POST --form "bundle=@$bundle" \
   "$api/upload?name=verahub-android-$version&publishingType=AUTOMATIC")" ||
   [[ ! "$deployment" =~ ^[0-9a-f-]{36}$ ]]; then
   echo "::error::Central Portal did not accept the bundle: $deployment"
@@ -62,7 +65,7 @@ echo "Central Portal deployment $deployment"
 state=""
 failed_reads=0
 for _ in $(seq 360); do
-  if ! status="$(central --retry 3 --request POST "$api/status?id=$deployment")" ||
+  if ! status="$(central --fail --retry 3 --request POST "$api/status?id=$deployment")" ||
     ! next="$(jq -r .deploymentState <<<"$status")"; then
     failed_reads=$((failed_reads + 1))
     if ((failed_reads >= 30)); then

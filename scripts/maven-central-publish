@@ -46,9 +46,9 @@ for artifact in "${artifacts[@]}"; do
 done
 
 # AUTOMATIC: Central Portal publishes the deployment once it is valid, with no step in its UI.
-deployment="$(central --request POST --form "bundle=@$bundle" \
-  "$api/upload?name=verahub-android-$version&publishingType=AUTOMATIC")"
-if [[ ! "$deployment" =~ ^[0-9a-f-]{36}$ ]]; then
+if ! deployment="$(central --request POST --form "bundle=@$bundle" \
+  "$api/upload?name=verahub-android-$version&publishingType=AUTOMATIC")" ||
+  [[ ! "$deployment" =~ ^[0-9a-f-]{36}$ ]]; then
   echo "::error::Central Portal did not accept the bundle: $deployment"
   exit 1
 fi
@@ -56,11 +56,24 @@ echo "Central Portal deployment $deployment"
 
 # Validation takes minutes, publishing up to half an hour or more. Once publishing has begun,
 # Central finishes it on its own, so a deployment still publishing after an hour counts as
-# published.
+# published. The deployment publishes whether or not this script sees it, and a run that ends
+# red here cannot be finished by re-running (the version is published then), so a failed read is
+# waited out: only 30 in a row, about 5 minutes, end the run.
 state=""
+failed_reads=0
 for _ in $(seq 360); do
-  status="$(central --retry 3 --request POST "$api/status?id=$deployment")"
-  next="$(jq -r .deploymentState <<<"$status")"
+  if ! status="$(central --retry 3 --request POST "$api/status?id=$deployment")" ||
+    ! next="$(jq -r .deploymentState <<<"$status")"; then
+    failed_reads=$((failed_reads + 1))
+    if ((failed_reads >= 30)); then
+      echo "::error::Cannot read the status of Central Portal's deployment $deployment; it may still publish, so check it in Central Portal before re-running"
+      exit 1
+    fi
+    echo "$(date -u +%H:%M:%S) status read failed ($failed_reads in a row)"
+    sleep 10
+    continue
+  fi
+  failed_reads=0
   if [[ "$next" != "$state" ]]; then
     echo "$(date -u +%H:%M:%S) $next"
     state="$next"
@@ -81,5 +94,5 @@ if [[ "$state" == PUBLISHING ]]; then
   echo "::warning::Version $version is still being published to Maven Central; it appears there once done"
   exit 0
 fi
-echo "::error::Central Portal's deployment $deployment ended at $state, not published"
+echo "::error::Central Portal's deployment $deployment ended at ${state:-an unknown state}, not published; it may still publish, so check it in Central Portal before re-running"
 exit 1

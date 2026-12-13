@@ -61,5 +61,10 @@
       matchCurrentValue: "/^6\\.0-/",
       allowedVersions: "/^6\\.0-/",
     },
+    {
+      description: "The app-token action runs only in the Release workflow, in the job that holds the release app's key, which CI never runs: its updates, digests included, are read before they merge.",
+      matchPackageNames: ["actions/create-github-app-token"],
+      automerge: false,
+    },
   ],
 }

@@ -42,5 +42,6 @@ EOF
 }
 
 resolve verahub-sdk 'exact: "0.2.0"' 0.2.0
-resolve verahub-sdk 'from: "0.2.0"' "$newest"
-resolve verahub-ios 'from: "0.2.0"' "$newest"
+# Any version from 0.2.0 on, past 1.0.0 too: `from:` would stop below the next major version.
+resolve verahub-sdk '"0.2.0"..<"100.0.0"' "$newest"
+resolve verahub-ios '"0.2.0"..<"100.0.0"' "$newest"

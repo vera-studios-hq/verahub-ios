@@ -42,8 +42,8 @@ behaviour it describes, lands in both.
 - Hand-written, with its own public types; the HTTP and JSON layer is internal, so it can be
   replaced without changing what apps see. Swift has no third-party dependency; Kotlin depends
   only on the standard library, kotlinx.coroutines, and kotlinx.serialization (its JSON tree, no
-  compiler plugin), at the lowest versions it builds with, which
-  `scripts/check-kotlin-dependencies` checks on the published artifacts.
+  compiler plugin), at the lowest versions it builds with, which `verahub-android` checks on the
+  published artifacts.
 - The Kotlin SDK needs Android 8.0 (API 26): its public types use `java.time` (`Instant`), which
   older Android has only when the app turns on core library desugaring. Lowering it means
   public types that do not need `java.time`.
@@ -117,9 +117,8 @@ behaviour it describes, lands in both.
 
 - Semantic versioning, `0.x` while the API is in preview. The VeraHub SDKs share major and minor
   versions, so a version means the same features on every platform; patch versions run per
-  platform. A minor version is released here only with the features `verahub-android` has, or
-  will have, at the same minor version, and a feature that lands here lands there before that
-  minor version is released on either platform.
+  platform. A minor version is released on any platform only once each of its features has landed
+  in every SDK that exists at that minor version (today this repository and `verahub-android`).
 - A new benefit kind lands in a minor version: it reaches only apps that state it, so apps
   compile and behave unchanged.
 - Tags are plain versions (`0.2.0`).

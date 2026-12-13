@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # What every release checks before it publishes anything: that it runs on main, that its tag is
-# new, and that CI passed on the commit. For the Release workflows, with the variables GitHub
+# new, and that CI passed on the commit. For the Release workflow, with the variables GitHub
 # Actions sets (GITHUB_REF, GITHUB_SHA, GITHUB_REPOSITORY) and GH_TOKEN allowed to read Actions.
 #
 #   scripts/release-check <tag>

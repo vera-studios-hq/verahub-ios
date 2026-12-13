@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Checks that Swift Package Manager finds this package at its address and at the address it had
+# before the repository was renamed from verahub-sdk to verahub-ios, which apps still use: GitHub
+# redirects the old address only while no repository of that name exists in the organisation.
+#
+# It resolves an app that pins 0.2.0 at the old address, and apps that accept any version from
+# 0.2.0 on at either address, which must resolve to the newest version tag of this repository.
+set -euo pipefail
+
+organisation="https://github.com/vera-studios-hq"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+newest="$(git ls-remote --tags --refs "$organisation/verahub-ios" | sed 's#.*refs/tags/##' |
+  grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+if [[ -z "$newest" ]]; then
+  echo "verahub-ios has no version tag" >&2
+  exit 1
+fi
+
+# resolve <repository> <requirement> <expected version>
+resolve() {
+  local app="$work/app-$1-${3//./-}-$RANDOM"
+  mkdir -p "$app/Sources/App"
+  cat >"$app/Package.swift" <<EOF
+// swift-tools-version: 6.0
+import PackageDescription
+let package = Package(
+  name: "App",
+  dependencies: [.package(url: "$organisation/$1", $2)],
+  targets: [.executableTarget(name: "App", dependencies: [.product(name: "VeraHub", package: "$1")])])
+EOF
+  echo 'import VeraHub' >"$app/Sources/App/main.swift"
+  (cd "$app" && swift package resolve >/dev/null)
+  local resolved
+  resolved="$(sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' "$app/Package.resolved")"
+  if [[ "$resolved" != "$3" ]]; then
+    echo "$organisation/$1 with $2 resolved ${resolved:-nothing}, not $3" >&2
+    exit 1
+  fi
+  echo "$organisation/$1 with $2 resolves $resolved"
+}
+
+resolve verahub-sdk 'exact: "0.2.0"' 0.2.0
+resolve verahub-sdk 'from: "0.2.0"' "$newest"
+resolve verahub-ios 'from: "0.2.0"' "$newest"

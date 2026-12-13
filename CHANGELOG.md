@@ -1,14 +1,9 @@
 # Changelog
 
 Each version was built against the publisher API specification in `spec/publisher.json` at its
-tag; its release notes link it.
-
-## android-0.2.0
-
-The first release of the Kotlin SDK for Android, on Maven Central: `io.verahub:verahub-android`
-and the sample-data client `io.verahub:verahub-android-preview`. It has the features of the Swift
-SDK at 0.2.0, for Android 8.0 (API 26) or later, Kotlin 1.9 or later, and the Android Gradle
-plugin 8.7 or later; the README shows how to add it.
+tag; its release notes link it. The VeraHub SDKs share major and minor versions: the Android SDK
+([`verahub-android`](https://github.com/vera-studios-hq/verahub-android)) at the same minor
+version has the same features.
 
 ## 0.2.0
 
@@ -44,8 +39,6 @@ shows. This version breaks code written for 0.1.0.
   own fails the call as `unexpected`. Either way the next call asks the callback again, and the
   client's background sends pause as after any callback failure.
 - The log names each request by the path it was sent to.
-- The Kotlin SDK for Android has the same features at this version; until it is on Maven Central,
-  build it from the release's tag (README).
 
 ## 0.1.0
 

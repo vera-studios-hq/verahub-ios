@@ -1,0 +1,70 @@
+// Dependency updates for the Swift SDK. The package has no dependencies, so what moves is the
+// tooling: the actions, pinned by digest, and the Swift images CI and scripts/check run in. Updates
+// wait three days and arrive in one weekly batch; Renovate merges what CI fully covers.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  // best-practices = recommended + digest pinning for images and actions + config migration +
+  // abandonment flags + a 3-day age for npm.
+  extends: ["config:best-practices"],
+  timezone: "Europe/Berlin",
+  schedule: ["* 0-5 * * 1"],
+  // The weekly window already batches; an hourly limit would spread one batch over several weeks.
+  prHourlyLimit: 0,
+  minimumReleaseAge: "3 days",
+  osvVulnerabilityAlerts: true,
+  vulnerabilityAlerts: { labels: ["security"] },
+  // main requires a pull request whose `required` check passed. Renovate merges its own, one per
+  // run and only when the branch is up to date with main and `required` is green.
+  automergeType: "pr",
+  automergeStrategy: "squash",
+  platformAutomerge: false,
+  customManagers: [
+    {
+      description: "The Swift images, pinned by tag and digest: in CI's matrix and containers, and in scripts/check, which runs the gate in the same image.",
+      customType: "regex",
+      managerFilePatterns: ["/^\\.github/workflows/[^/]+\\.yml$/", "/^scripts/check$/"],
+      matchStrings: ["(?<depName>docker\\.io/library/swift):(?<currentValue>[^@\"\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"],
+      datasourceTemplate: "docker",
+    },
+  ],
+  packageRules: [
+    // Later rules win: general policy first, exceptions after it.
+    {
+      description: "The custom manager above owns the Swift images, so every copy moves in one pull request; the workflow manager would find only some of them.",
+      matchManagers: ["github-actions"],
+      matchDatasources: ["docker"],
+      enabled: false,
+    },
+    {
+      description: "Automerge: digests, and actions below a major. CI is their test.",
+      matchUpdateTypes: ["digest", "pin", "pinDigest"],
+      automerge: true,
+    },
+    {
+      matchManagers: ["github-actions"],
+      matchUpdateTypes: ["minor", "patch"],
+      automerge: true,
+    },
+    {
+      description: "The Swift images move together. A patch of the newest toolchain merges itself; a minor one is the new newest, merged by hand once the matrix's `swift` label and the formatting step's condition name it.",
+      matchDepNames: ["docker.io/library/swift"],
+      groupName: "swift images",
+    },
+    {
+      matchDepNames: ["docker.io/library/swift"],
+      matchUpdateTypes: ["patch"],
+      automerge: true,
+    },
+    {
+      description: "Swift 6.0 is the oldest toolchain the package supports (Package.swift's tools version): its image takes digests only.",
+      matchDepNames: ["docker.io/library/swift"],
+      matchCurrentValue: "/^6\\.0-/",
+      allowedVersions: "/^6\\.0-/",
+    },
+    {
+      description: "The app-token action runs only in the Release workflow, in the job that holds the release app's key, which CI never runs: its updates, digests included, are read before they merge.",
+      matchPackageNames: ["actions/create-github-app-token"],
+      automerge: false,
+    },
+  ],
+}

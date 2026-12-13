@@ -150,6 +150,9 @@ behaviour it describes, lands in both.
 - A run drafts the release, tags, then publishes the draft. A run that failed before the tag
   leaves a draft to delete; one that failed after it leaves a tag that stays and a draft the
   operator publishes (`gh release edit <tag> --draft=false --verify-tag`).
+- Renovate opens dependency updates and merges some itself once `required` passed, without a
+  review: `renovate.json5` says which merge themselves, which wait for a person, and which floors
+  it never moves.
 - Not enforced:
   - Agents work with the operator's GitHub account, which is the release reviewer and an
     administrator, so nothing technical stops an agent from approving a release run: agents

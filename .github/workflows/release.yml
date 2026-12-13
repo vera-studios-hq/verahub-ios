@@ -2,7 +2,7 @@ name: Release
 
 # Tags a Swift SDK release and publishes it as a GitHub release, whose notes are the CHANGELOG.md
 # section headed by the version and link the publisher spec the release was built against, at the
-# release's tag. Swift Package Manager reads the tag. The Android release is android-release.yml.
+# release's tag. Swift Package Manager reads the tag.
 #
 # The job runs in the `release` environment: an operator approves each run, and the environment
 # accepts `main` only, whatever this file says on another ref. Tag rulesets refuse every tag

@@ -1,19 +1,17 @@
-# VeraHub SDKs
+# VeraHub SDK for iOS
 
-The SDKs for apps that show VeraHub offers: Swift for iOS and Kotlin for Android, with TypeScript
-to follow in this repository.
+The Swift SDK for apps that show VeraHub offers. The Kotlin SDK for Android is
+[`verahub-android`](https://github.com/vera-studios-hq/verahub-android).
 
 > **Preview.** Versions `0.x` follow the publisher API while it is being built, and can change
 > between minor versions. Routes not built yet answer `501`.
 
-## Swift
-
 iOS 15 or later, Xcode 16 or later. No third-party dependencies, and nothing written to disk.
 
-### Add the package
+## Add the package
 
 In Xcode, **File › Add Package Dependencies…**, enter
-`https://github.com/vera-studios-hq/verahub-sdk`, choose the dependency rule **Up to Next Minor
+`https://github.com/vera-studios-hq/verahub-ios`, choose the dependency rule **Up to Next Minor
 Version**, and add:
 
 - `VeraHub` to your app target;
@@ -23,18 +21,24 @@ Version**, and add:
 With `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/vera-studios-hq/verahub-sdk", .upToNextMinor(from: "0.2.0")),
+.package(url: "https://github.com/vera-studios-hq/verahub-ios", .upToNextMinor(from: "0.2.0")),
 ```
 
-A version rule needs a [release](https://github.com/vera-studios-hq/verahub-sdk/releases). Before
+A version rule needs a [release](https://github.com/vera-studios-hq/verahub-ios/releases). Before
 there is one, or to use a commit that is in none, pin the commit's full hash: in Xcode the
 dependency rule **Commit**; in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/vera-studios-hq/verahub-sdk", revision: "<full commit hash>"),
+.package(url: "https://github.com/vera-studios-hq/verahub-ios", revision: "<full commit hash>"),
 ```
 
-### Build a screen on sample data
+This repository was called `verahub-sdk` until 0.2.0. A dependency on
+`https://github.com/vera-studios-hq/verahub-sdk` keeps resolving, new versions included. To move
+to the new address in `Package.swift`, change the URL and, because Swift Package Manager names a
+package after its address, `package: "verahub-sdk"` to `package: "verahub-ios"` in your targets'
+dependencies; in Xcode, remove the package and add it again with the new address.
+
+## Build a screen on sample data
 
 In the module `VeraHubPreview`, `VeraHubPreviewServer` stands in for VeraHub: its `client` answers
 from sample offers, categories, and coupon codes, with no network and no token. Its codes start
@@ -90,7 +94,7 @@ a coupon the user holds no code of as unavailable, `reveal: .rateLimited(retryAf
 every reveal as too many in a short time ([Errors](#errors)), and `latency` sets the seconds each
 answer takes. `sentViews` lists the offer views the client has sent.
 
-### Create the client for a signed-in user
+## Create the client for a signed-in user
 
 Your app never holds a VeraHub API key. Your backend asks VeraHub for a user token with its key
 (`POST /v1/user-tokens`) and passes the `token` of VeraHub's answer to your app. The client asks
@@ -129,7 +133,7 @@ let client = VeraHubClient(
 - Use `.sandbox` while you build and test, `.production` in the app you release; the tokens must
   come from the same environment.
 
-### Offers, categories, and the detail
+## Offers, categories, and the detail
 
 ```swift
 let feed = client.offers(category: "sports-outdoors")    // a new feed load
@@ -171,7 +175,7 @@ views in batches, and drops them when the user has not given analytics consent. 
 the connection fails, it sends again after pauses growing from 5 seconds to 5 minutes; when VeraHub
 refuses the consent or the views for good, it stops sending until the consent changes.
 
-### Coupons and coupon codes
+## Coupons and coupon codes
 
 An offer carries its `coupons`. A coupon has a `title`, a `valueText`, its `conditions`, an
 `endsAt`, a `clickOut`, and, while the user waits for a new code, `nextRevealAt`. The user gets a
@@ -210,7 +214,7 @@ Every coupon and coupon code carries a click-out. Open its `url` unaltered in th
 or an in-app browser tab (`SFSafariViewController`), never in a web view. Do not store it: use the
 one that comes with the offer or code each time you load it.
 
-### Errors
+## Errors
 
 Calls throw `VeraHubError`; branch on its `kind`:
 
@@ -247,161 +251,13 @@ To see what the SDK does, pass `logLevel: .info` (or `.debug`) and filter the co
 subsystem `io.verahub.sdk`. Logs never contain a token or a code; they name each request by its
 path, offer and coupon code ids included, so keep logging off in the app you release.
 
-## Kotlin
-
-Android 8.0 (API 26) or later, Kotlin 1.9 or later, Android Gradle plugin 8.7 or later. It depends
-only on the Kotlin standard library, kotlinx.coroutines, and kotlinx.serialization, and writes
-nothing to disk.
-
-### Add the dependency
-
-The artifacts `io.verahub:verahub-android` and `io.verahub:verahub-android-preview` are on Maven
-Central, signed, with sources. A new Android project already has `mavenCentral()` among its
-repositories; add the SDK to your app:
-
-```kotlin
-// app/build.gradle.kts
-dependencies {
-  implementation("io.verahub:verahub-android:0.2.0")
-  debugImplementation("io.verahub:verahub-android-preview:0.2.0")
-}
-```
-
-Version 0.1.0 was never published for Android: the first on Maven Central is 0.2.0.
-
-`verahub-android-preview` is sample data for building screens without a backend; keep it out of
-the app you release. The SDK's types are in the package `io.verahub.sdk`, the preview's in
-`io.verahub.sdk.preview`.
-
-### Build a screen on sample data
-
-`VeraHubPreviewServer` stands in for VeraHub: its `client` answers from sample offers,
-categories, and coupon codes, with no network and no token. Its codes start with `PREVIEW-` and
-work in no shop.
-
-```kotlin
-@Composable
-fun OfferList(client: VeraHubClient) {
-  var offers by remember { mutableStateOf(emptyList<Offer>()) }
-  LaunchedEffect(client) { offers = client.offers().loadNext() }
-  LazyColumn {
-    items(offers, key = { it.id }) { offer ->
-      Column {
-        Text(offer.brand.name, style = MaterialTheme.typography.titleMedium)
-        Text(offer.valueText)
-        Text(offer.title)
-      }
-      DisposableEffect(offer) {
-        client.offerBecameVisible(offer)
-        onDispose { client.offerBecameHidden(offer) }
-      }
-    }
-  }
-}
-
-@Preview
-@Composable
-fun OfferListPreview() {
-  val preview = remember { VeraHubPreviewServer(setOf(BenefitKind.COUPON)) }
-  OfferList(preview.client)
-}
-```
-
-The `DisposableEffect` stands in for your own visibility detection here: report an offer visible
-when at least half of it is on screen, and hidden when less than half is.
-
-Reveals answer as on a deployment: revealing the sample user's held coupon answers
-`RevealResult.Revealed` with the held code and `created = false`; the other coupon gives a new
-code, `created = true`, and revealing it again answers that code with `created = false`. To see
-your other states, pass options:
-
-```kotlin
-val kinds = setOf(BenefitKind.COUPON)
-VeraHubPreviewServer(
-  kinds,
-  reveal = VeraHubPreviewServer.RevealBehaviour.Unavailable(RevealUnavailableReason.SoldOut),
-)
-VeraHubPreviewServer(kinds, reveal = VeraHubPreviewServer.RevealBehaviour.RateLimited(30.seconds))
-```
-
-(`seconds` is `kotlin.time.Duration.Companion.seconds`), and `latency` for how long each answer
-takes. `sentViews` lists the offer views the client has sent.
-
-### Create the client for a signed-in user
-
-As in Swift, your backend gets the user token with its API key (`POST /v1/user-tokens`), and the
-client asks for it through a `suspend` callback that gets the `userId`:
-
-```kotlin
-val client = VeraHubClient(
-  context,
-  VeraHubEnvironment.sandbox,
-  user.id,
-  setOf(BenefitKind.COUPON),
-  Consent(analytics = user.allowsAnalytics, personalisation = user.allowsPersonalisation),
-) { userId ->
-  myBackend.verahubToken(userId)
-}
-```
-
-The client keeps the application context: it names your app's version to VeraHub and sends
-queued offer views when the app goes to the background. Create one client per signed-in user and
-call `client.signOut()` when they sign out or another user signs in. The rules of the Swift
-client hold: the benefit kinds have no default, consent changes go to `updateConsent`, and
-`.sandbox` is for building and testing.
-
-### Offers, coupon codes, and errors
-
-The calls are `suspend` functions and safe to call from the main thread; the token callback runs
-on a background dispatcher of the client:
-
-```kotlin
-val feed = client.offers(category = "sports-outdoors")    // a new feed load
-val firstPage = feed.loadNext()
-if (!feed.isComplete) feed.loadNext()                     // the SDK keeps the cursor
-val carousel = client.offers(pageSize = 10)               // up to 10 per page instead of 50
-
-val categories = client.categories()                      // List<CategorySummary>
-val detail = client.offerDetail(offer)                    // or offerDetail(offerId) for a deep link
-val byId = client.offerDetail(route.offerId, route.feedId) // a route that kept id and feedId
-val coupon = detail.offer.coupons.first()                 // its clickOut: open its url
-val held = detail.couponCodes.firstOrNull { it.coupon.id == coupon.id } // show it, if there is one
-
-when (val result = client.reveal(coupon)) {               // when the user taps "Get code"
-  is RevealResult.Revealed -> show(result.couponCode.code, result.couponCode.clickOut)
-  is RevealResult.Unavailable -> showUnavailable(result.reason)
-}
-val couponCodes = client.couponCodes().loadNext()         // List<CouponCode>, newest first
-val one = client.couponCode(storedId)
-```
-
-A `CategorySummary` has a `key` (what `offers(category = …)` takes), a German `name`, and an
-`offerCount`; hide a category with 0. Coupons and coupon codes are as in
-[Swift](#coupons-and-coupon-codes): read a code to show it and reveal only when the user asks,
-because a reveal after the waiting period gives a new code. When a navigation route or a
-`SavedStateHandle` carries only plain values to the detail screen, keep the offer's `feedId` with
-its id and pass both, as in Swift, so the open is traced to the list. `feedId` is opaque: store it
-as it is and do not parse it. VeraHub ignores one more than 24 hours old; the detail still loads.
-It is `null` for an offer not taken from a list.
-
-Open a click-out's `url` unaltered in the system browser or a Custom Tab, never in a `WebView`.
-Calls throw `VeraHubException`; branch on its `kind`, which has the kinds of the
-[Swift table](#errors) (`VeraHubException.Kind.NO_CONNECTION`, `RATE_LIMITED`, …) and can gain
-new ones in a minor version, so keep an `else` branch. `retryAfter` is a `Duration`. An exception
-your token callback throws is rethrown unchanged; a cancellation it throws itself, such as its
-own `withTimeout`, fails the call as `UNEXPECTED`. A callback that returns an empty value, or one
-with characters a token cannot have (a trailing newline), fails the call as `MISCONFIGURED`,
-without the value in the exception or the log. In both cases the client asks the callback again
-for the next call, and its background sends pause as after any callback failure. Pass
-`logLevel = VeraHubLogLevel.INFO` to see what the SDK does in Logcat under the tag `VeraHub`; as
-in Swift, keep it off in the app you release.
-
 ## Versions
 
-The SDKs use semantic versioning. Swift releases are tagged `x.y.z`; the other SDKs' tags carry a
-prefix (`android-x.y.z`), which Swift Package Manager ignores. Each release was built against the
-publisher API specification in [`spec/publisher.json`](spec/publisher.json) at its tag, which its
-release notes link.
+The SDK uses semantic versioning, and its releases are tagged `x.y.z`. The VeraHub SDKs share
+major and minor versions: the Android SDK at the same minor version has the same features, while
+patch versions are each SDK's own. Each release was built against the publisher API
+specification in [`spec/publisher.json`](spec/publisher.json) at its tag, which its release notes
+link.
 
 ## Licence
 

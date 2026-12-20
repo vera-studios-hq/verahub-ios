@@ -17,9 +17,14 @@ final class PreviewTransport: Transport, @unchecked Sendable {
   private var couponCodes: [Object]
   private var views: [VeraHubPreviewServer.SentView] = []
 
-  init(reveal: VeraHubPreviewServer.RevealBehaviour, latency: Double, now: Date) {
+  init(
+    reveal: VeraHubPreviewServer.RevealBehaviour, latency: Double,
+    clock: @escaping @Sendable () -> Date
+  ) {
     self.reveal = reveal
     self.latency = latency
+    self.clock = clock
+    let now = clock()
     // A waiting period ends a month after the preview started, so it is always ahead, as a
     // deployment shows it only while the user waits.
     let nextRevealAt = now.addingTimeInterval(30 * 24 * 3600).formatted(Self.format)
@@ -39,6 +44,8 @@ final class PreviewTransport: Transport, @unchecked Sendable {
 
   /// When the sample's coupons end and its codes expire.
   private let later: String
+  /// The client's time, which reports and their 24-hour window go by.
+  private let clock: @Sendable () -> Date
 
   var sentViews: [VeraHubPreviewServer.SentView] { lock.locked { views } }
 
@@ -54,6 +61,7 @@ final class PreviewTransport: Transport, @unchecked Sendable {
       guard request.value(forHTTPHeaderField: "VeraHub-Benefit-Kinds") != nil else {
         return Self.problem("request-invalid")
       }
+      reopenCodeReports()
       return route(request.httpMethod ?? "GET", Array(path.dropFirst(2)), query: query, body: body)
     }
     var headers = [
@@ -130,7 +138,13 @@ final class PreviewTransport: Transport, @unchecked Sendable {
       return revealCoupon(couponId)
 
     case "POST coupon-codes/*/reports":
-      return reportCouponCode(id, comment: body?["comment"] as? String)
+      // As the API checks it, before the coupon code: a string of at most 500 code points as
+      // sent, whose only control character is the line feed.
+      let comment = body?["comment"]
+      guard comment == nil || (comment as? String).map(Self.isValidComment) == true else {
+        return Self.problem("request-invalid")
+      }
+      return reportCouponCode(id, comment: comment as? String)
 
     case "PUT consent":
       guard let analytics = body?["analytics"] as? Bool,
@@ -210,7 +224,7 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     if couponCodes[index]["expired"] as? Bool == true {
       return Self.problem("coupon-code-expired")
     }
-    let now = Date()
+    let now = clock()
     if let blocked = (couponCodes[index]["codeReport"] as? Object)?["nextReportAt"] as? String,
       let until = Self.date(blocked), until > now
     {
@@ -229,6 +243,25 @@ final class PreviewTransport: Transport, @unchecked Sendable {
       report["comment"] = comment
     }
     return (201, report)
+  }
+
+  /// Turns each coupon code whose report window has passed reportable again, as a deployment
+  /// shows it; called with the lock held.
+  private func reopenCodeReports() {
+    let now = clock()
+    for index in couponCodes.indices {
+      guard let until = (couponCodes[index]["codeReport"] as? Object)?["nextReportAt"] as? String,
+        let date = Self.date(until), date <= now
+      else { continue }
+      couponCodes[index]["codeReport"] = ["allowed": true]
+    }
+  }
+
+  private static func isValidComment(_ comment: String) -> Bool {
+    comment.unicodeScalars.count <= 500
+      && comment.unicodeScalars.allSatisfy { scalar in
+        scalar == "\n" || !(0x00...0x1F ~= scalar.value || 0x7F...0x9F ~= scalar.value)
+      }
   }
 
   /// An offer as it stands for the user: a coupon they hold a code of waits until

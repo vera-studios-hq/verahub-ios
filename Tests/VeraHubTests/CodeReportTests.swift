@@ -43,7 +43,9 @@ import Testing
     let result = try await client.reportCouponCode(couponCode)
 
     #expect(result.report?.comment == nil)
-    #expect(api.received("POST", reportsPath).map { $0.bodyJSON.isEmpty } == [true])
+    #expect(
+      api.received("POST", reportsPath).map { $0.body.map { String(decoding: $0, as: UTF8.self) } }
+        == ["{}"])
   }
 
   @Test func aCodeReportedWithinADayIsAResultWithWhenItCanBeReportedAgain() async throws {
@@ -99,19 +101,31 @@ import Testing
     #expect(error?.problemCode == "already-reported")
   }
 
-  @Test func anUnknownConflictIsAnError() async throws {
+  @Test func aConflictThisVersionDoesNotKnowIsNotAllowed() async throws {
     let api = FakeAPI()
-    api.on(
-      "POST", reportsPath,
-      Answer(
-        status: 409,
-        body: Data(
-          #"{"type":"/problems/later","code":"later","title":"Conflict","status":409}"#.utf8)))
+    // A refusal code a later API version could answer, and a conflict without a readable code.
+    let bodies = [
+      #"{"type":"/problems/later","code":"later","title":"Conflict","status":409}"#,
+      "<html>Conflict</html>",
+    ]
+    let answers = Locked(bodies)
+    api.on("POST", reportsPath) { _ in
+      Answer(status: 409, body: Data(answers.withLock { $0.removeFirst() }.utf8))
+    }
+    let client = makeClient(api)
+    for _ in bodies {
+      #expect(try await client.reportCouponCode(couponCodeId: couponCodeId) == .notAllowed)
+    }
+  }
+
+  @Test func anotherRefusalStatusIsStillAnError() async throws {
+    let api = FakeAPI()
+    api.on("POST", reportsPath, .problem("request-invalid"))
     let error = await veraHubError {
-      try await makeClient(api).reportCouponCode(couponCodeId: couponCodeId)
+      try await makeClient(api).reportCouponCode(couponCodeId: couponCodeId, comment: "ok")
     }
     #expect(error?.kind == .unexpected)
-    #expect(error?.problemCode == "later")
+    #expect(error?.status == 400)
   }
 
   @Test func aCouponCodeReadsWhetherItCanBeReported() async throws {

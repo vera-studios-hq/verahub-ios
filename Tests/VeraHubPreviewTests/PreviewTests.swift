@@ -105,12 +105,47 @@ import VeraHubPreview
     #expect(
       try await client.reportCouponCode(held)
         == .alreadyReported(nextReportAt: report.nextReportAt))
+    // A comment VeraHub refuses fails before the coupon code is looked up, as on a deployment:
+    // 501 code points as sent, though 500 after trimming; a tab; a carriage return.
+    for comment in [String(repeating: "😀", count: 500) + " ", "a\tb", "line\r\n"] {
+      do {
+        _ = try await client.reportCouponCode(couponCodeId: "nope", comment: comment)
+        Issue.record("Expected the comment to be refused")
+      } catch let error as VeraHubError {
+        #expect(error.kind == .unexpected)
+        #expect(error.status == 400)
+      }
+    }
+    let allowedComment = String(repeating: "😀", count: 499) + "\n"
+    let other = try await client.reveal(
+      try #require(try await client.offers().loadNext().first).coupons[1])
+    let fresh = try #require(other.couponCode)
+    #expect(try await client.reportCouponCode(fresh, comment: allowedComment).report != nil)
     do {
       _ = try await client.reportCouponCode(couponCodeId: "nope")
       Issue.record("Expected couponCodeNotFound")
     } catch let error as VeraHubError {
       #expect(error.kind == .couponCodeNotFound)
     }
+  }
+
+  @Test func aReportedCodeCanBeReportedAgainAfterADay() async throws {
+    let clock = RunawayClock()
+    let client = VeraHubPreviewServer(
+      benefitKinds: [.coupon], userId: "preview-user",
+      consent: Consent(analytics: false, personalisation: false), reveal: .succeed, latency: 0,
+      clock: clock
+    ).client
+    let held = try #require(try await client.couponCodes().loadNext().first)
+    let first = try #require(try await client.reportCouponCode(held).report)
+
+    try await clock.sleep(seconds: 24 * 3600)
+
+    let after = try await client.couponCode(couponCodeId: held.id)
+    #expect(after.codeReport?.isAllowed == true)
+    #expect(after.codeReport?.nextReportAt == nil)
+    let second = try #require(try await client.reportCouponCode(held).report)
+    #expect(second.nextReportAt > first.nextReportAt)
   }
 
   @Test func anUnknownCouponOrCouponCodeIsNotFound() async throws {

@@ -247,9 +247,11 @@ public final class VeraHubClient: Sendable {
   /// - Parameters:
   ///   - couponCode: The coupon code that did not work.
   ///   - comment: What the user says about the code, as they typed it: at most 500 Unicode
-  ///     scalars (`comment.unicodeScalars.count`), and no control characters other than newlines;
-  ///     VeraHub refuses others, which throws ``VeraHubError/Kind/unexpected``. VeraHub stores it
-  ///     trimmed, and an empty or blank one as none.
+  ///     scalars (`comment.unicodeScalars.count`) as passed, with the line feed as its only
+  ///     control character; tabs, carriage returns, and other control characters are refused.
+  ///     VeraHub refuses a comment that breaks these rules, which throws
+  ///     ``VeraHubError/Kind/unexpected``. VeraHub stores it trimmed, and an empty or blank one as
+  ///     none.
   public func reportCouponCode(_ couponCode: CouponCode, comment: String? = nil) async throws
     -> CodeReportResult
   {
@@ -281,6 +283,9 @@ public final class VeraHubClient: Sendable {
           requestId: problem.requestId, status: problem.status, problemCode: problem.code)
       }
       return .alreadyReported(nextReportAt: answer.nextReportAt)
+    case .failure(let problem) where problem.status == 409:
+      // A refusal this version does not know, as for reveals.
+      return .notAllowed
     case .failure(let problem):
       throw session.error(for: problem)
     }

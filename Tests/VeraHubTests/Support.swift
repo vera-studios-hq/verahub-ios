@@ -229,14 +229,27 @@ final class TokenCallback: @unchecked Sendable {
   }
 }
 
+/// The lines a client writes to its log.
+final class LogLines: @unchecked Sendable {
+  private let lock = NSLock()
+  private var written: [String] = []
+
+  var lines: [String] { lock.locked { written } }
+
+  var sink: @Sendable (VeraHubLogLevel, String) -> Void {
+    { [self] _, line in lock.locked { written.append(line) } }
+  }
+}
+
 func makeClient(
   _ api: FakeAPI, userId: String = "u-1", benefitKinds: Set<BenefitKind> = [.coupon],
   consent: Consent = Consent(analytics: true, personalisation: true),
   clock: ManualClock = ManualClock(), token: TokenCallback = TokenCallback("t-1"),
-  backgroundTime: FakeBackgroundTime? = nil
+  backgroundTime: FakeBackgroundTime? = nil, log: LogLines? = nil
 ) -> VeraHubClient {
   VeraHubClient(
-    userId: userId, benefitKinds: benefitKinds, consent: consent, token: token.callback,
+    userId: userId, benefitKinds: benefitKinds, consent: consent,
+    logLevel: log == nil ? .off : .debug, logSink: log?.sink, token: token.callback,
     transport: api, clock: clock, backgroundTime: backgroundTime)
 }
 

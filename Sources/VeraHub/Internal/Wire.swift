@@ -99,7 +99,7 @@ struct Lossy<Item: Decodable>: Decodable {
       failure = nil
     } catch {
       item = nil
-      failure = "\(error)"
+      failure = JSON.unreadable(error)
     }
   }
 }
@@ -274,13 +274,62 @@ enum JSON {
       let container = try decoder.singleValueContainer()
       let text = try container.decode(String.self)
       guard let date = ISODate.parse(text) else {
-        throw DecodingError.dataCorruptedError(
-          in: container, debugDescription: "Not an RFC 3339 date-time: \(text)")
+        throw DecodingError.dataCorruptedError(in: container, debugDescription: notADate)
       }
       return date
     }
     return decoder
   }()
+
+  private static let notADate = "is not an RFC 3339 date-time"
+
+  /// What of an answer `error` could not read: a field's path and what is wrong with it, or that
+  /// the answer is not JSON. Never a value from the answer: a decoding error's descriptions and the
+  /// parser's text can quote one, such as a code or a report's comment.
+  static func unreadable(_ error: any Error) -> String {
+    guard let error = error as? DecodingError else { return "it cannot be read" }
+    switch error {
+    case .typeMismatch(let type, let context):
+      return "\(path(context.codingPath)) is not \(kind(of: type))"
+    case .valueNotFound(_, let context):
+      return "\(path(context.codingPath)) is missing"
+    case .keyNotFound(let key, let context):
+      return "\(path(context.codingPath + [key])) is missing"
+    case .dataCorrupted(let context):
+      if context.codingPath.isEmpty { return "it is not JSON" }
+      // Only this SDK's own description, which holds no value, is named.
+      let what = context.debugDescription == notADate ? notADate : "cannot be read"
+      return "\(path(context.codingPath)) \(what)"
+    @unknown default:
+      return "it cannot be read"
+    }
+  }
+
+  /// A coding path as `items[0].code`; the empty path is the answer itself.
+  private static func path(_ codingPath: [any CodingKey]) -> String {
+    guard !codingPath.isEmpty else { return "the answer" }
+    var text = ""
+    for key in codingPath {
+      // The answer's objects have string keys only: a key with an integer is an array index.
+      if let index = key.intValue {
+        text += "[\(index)]"
+      } else {
+        text += (text.isEmpty ? "" : ".") + key.stringValue
+      }
+    }
+    return text
+  }
+
+  private static func kind(of type: Any.Type) -> String {
+    switch type {
+    case is String.Type: "a string"
+    case is Int.Type: "an integer"
+    case is Bool.Type: "a boolean"
+    case is [Any].Type: "an array"
+    case is [String: Any].Type: "an object"
+    default: "of the type this SDK version reads"
+    }
+  }
 
   static let encoder: JSONEncoder = {
     let encoder = JSONEncoder()

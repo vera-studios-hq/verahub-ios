@@ -17,7 +17,7 @@ import Foundation
 /// ```
 public final class VeraHubClient: Sendable {
   /// This SDK's version, as it names itself to VeraHub.
-  public static let sdkVersion = "0.3.0"
+  public static let sdkVersion = "0.3.1"
 
   /// The end user this client acts for.
   public let userId: String
@@ -57,7 +57,8 @@ public final class VeraHubClient: Sendable {
   ) {
     self.init(
       environment: environment, userId: userId, benefitKinds: benefitKinds, consent: consent,
-      logLevel: logLevel, token: token, transport: URLSessionTransport(), clock: SystemClock(),
+      log: Log(level: logLevel), token: token, transport: URLSessionTransport(),
+      clock: SystemClock(),
       context: .current(), backgroundTime: Self.systemBackgroundTime)
   }
 
@@ -65,24 +66,25 @@ public final class VeraHubClient: Sendable {
   package convenience init(
     userId: String, benefitKinds: Set<BenefitKind>, consent: Consent,
     logLevel: VeraHubLogLevel = .off,
+    logSink: (@Sendable (VeraHubLogLevel, String) -> Void)? = nil,
     token: @escaping @Sendable (_ userId: String) async throws -> String,
     transport: any Transport, clock: (any SDKClock)? = nil,
     backgroundTime: (any BackgroundTime)? = nil
   ) {
     self.init(
       environment: .custom(URL(string: "https://publisher-api.invalid")!), userId: userId,
-      benefitKinds: benefitKinds, consent: consent, logLevel: logLevel, token: token,
+      benefitKinds: benefitKinds, consent: consent,
+      log: Log(level: logLevel, sink: logSink ?? Log.system), token: token,
       transport: transport, clock: clock ?? SystemClock(), context: .current(),
       backgroundTime: backgroundTime)
   }
 
   init(
     environment: VeraHubEnvironment, userId: String, benefitKinds: Set<BenefitKind>,
-    consent: Consent, logLevel: VeraHubLogLevel,
+    consent: Consent, log: Log,
     token: @escaping @Sendable (String) async throws -> String, transport: any Transport,
     clock: any SDKClock, context: ClientContext, backgroundTime: (any BackgroundTime)?
   ) {
-    let log = Log(level: logLevel)
     self.userId = userId
     session = Session(
       environment: environment, userId: userId, benefitKinds: benefitKinds, token: token,

@@ -4,9 +4,20 @@ import Foundation
   import os
 #endif
 
-/// The SDK's log, off by default. It never contains a token or a code.
+/// The SDK's log, off by default. It never contains a token, a code, a report's comment, or the
+/// `userId`.
 struct Log: Sendable {
   let level: VeraHubLogLevel
+  /// Where a written line goes: the system log, or a test's lines.
+  private let sink: @Sendable (VeraHubLogLevel, String) -> Void
+
+  init(
+    level: VeraHubLogLevel,
+    sink: @escaping @Sendable (VeraHubLogLevel, String) -> Void = Log.system
+  ) {
+    self.level = level
+    self.sink = sink
+  }
 
   func error(_ message: @autoclosure () -> String) { write(.error, message) }
   func info(_ message: @autoclosure () -> String) { write(.info, message) }
@@ -14,7 +25,10 @@ struct Log: Sendable {
 
   private func write(_ messageLevel: VeraHubLogLevel, _ message: () -> String) {
     guard messageLevel.rank <= level.rank, messageLevel != .off else { return }
-    let text = message()
+    sink(messageLevel, message())
+  }
+
+  @Sendable static func system(_ messageLevel: VeraHubLogLevel, _ text: String) {
     #if canImport(os)
       let logger = Logger(subsystem: "io.verahub.sdk", category: "VeraHub")
       switch messageLevel {

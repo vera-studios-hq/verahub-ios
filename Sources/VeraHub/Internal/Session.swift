@@ -67,6 +67,11 @@ struct Problem: Error, Sendable {
   let body: Data
 }
 
+extension Problem: CustomStringConvertible {
+  /// How a log names the problem: its status, code, and request id, never its body or `detail`.
+  var description: String { "HTTP \(status) \(code ?? "-") [request \(requestId ?? "-")]" }
+}
+
 /// Sends requests for one end user: the token, the three VeraHub headers, retries of transient
 /// failures, one refresh after `user-token-expired`, and the problems the API answers with.
 final class Session: Sendable {
@@ -155,9 +160,10 @@ final class Session: Sendable {
     do {
       return try JSON.decoder.decode(Answer.self, from: data)
     } catch {
-      log.error("\(Self.logName(endpoint)): cannot read the answer: \(error)")
+      let reason = JSON.unreadable(error)
+      log.error("\(Self.logName(endpoint)): cannot read the answer: \(reason)")
       throw VeraHubError(
-        .unexpected, "VeraHub's answer does not match what this SDK version expects: \(error).")
+        .unexpected, "VeraHub's answer does not match what this SDK version expects: \(reason).")
     }
   }
 

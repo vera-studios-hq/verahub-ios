@@ -10,6 +10,8 @@ version has the same features.
 - An answer from VeraHub that this SDK version cannot read is named in the log and in the
   error's message by the field that could not be read, or as not JSON, and no longer with a value
   from the answer, which could be part of a coupon code or a report's comment.
+- A consent or offer views send that VeraHub refused is logged with the answer's status, problem
+  code, and request id only.
 
 ## 0.3.0
 

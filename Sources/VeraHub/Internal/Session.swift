@@ -67,6 +67,11 @@ struct Problem: Error, Sendable {
   let body: Data
 }
 
+extension Problem: CustomStringConvertible {
+  /// How a log names the problem: its status, code, and request id, never its body or `detail`.
+  var description: String { "HTTP \(status) \(code ?? "-") [request \(requestId ?? "-")]" }
+}
+
 /// Sends requests for one end user: the token, the three VeraHub headers, retries of transient
 /// failures, one refresh after `user-token-expired`, and the problems the API answers with.
 final class Session: Sendable {

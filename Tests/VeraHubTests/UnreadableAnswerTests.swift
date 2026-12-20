@@ -64,6 +64,12 @@ import Testing
       text("responses/reportCouponCode.201").replacingOccurrences(
         of: "\"019a9a41-5b20-7c83-8e1f-2d4b6c8a0f35\"", with: "[\"my \(marker) note\"]"),
       "a comment in a field of another type", "id is not a string"),
+    report(
+      text("responses/reportCouponCode.201").replacingOccurrences(
+        of: "\"The shop says the code is not valid.\"", with: "{\"text\": \"my \(marker) note\"}"),
+      "a comment field of another type", "comment is not a string"),
+    report(
+      "[\"my \(marker) note\"]", "an answer that is not an object", "the answer is not an object"),
     report("{\"comment\": x\(marker)}", "a comment the parser cannot read", "it is not JSON"),
   ]
 

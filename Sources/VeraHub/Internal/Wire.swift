@@ -310,7 +310,8 @@ enum JSON {
     guard !codingPath.isEmpty else { return "the answer" }
     var text = ""
     for key in codingPath {
-      if let index = key.intValue, key.stringValue.hasPrefix("Index ") {
+      // The answer's objects have string keys only: a key with an integer is an array index.
+      if let index = key.intValue {
         text += "[\(index)]"
       } else {
         text += (text.isEmpty ? "" : ".") + key.stringValue
@@ -322,7 +323,7 @@ enum JSON {
   private static func kind(of type: Any.Type) -> String {
     switch type {
     case is String.Type: "a string"
-    case is Int.Type, is Int64.Type, is Int32.Type: "an integer"
+    case is Int.Type: "an integer"
     case is Bool.Type: "a boolean"
     case is [Any].Type: "an array"
     case is [String: Any].Type: "an object"

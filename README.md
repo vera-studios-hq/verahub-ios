@@ -276,7 +276,7 @@ Calls throw `VeraHubError`; branch on its `kind`:
 
 Its `message` is for developers; show users your own words. An error your token callback throws
 is rethrown unchanged, except a cancellation of its own (`unexpected`). A reveal that gives no
-code is a result, not an error, and so is a report of a code reported already or expired.
+code is a result, not an error, and so is a report that VeraHub did not store.
 
 A client whose user was deleted answers `userDeleted` until its token expires, within 60 minutes.
 The next token your backend issues for that `userId`, to this client or a new one, starts a new

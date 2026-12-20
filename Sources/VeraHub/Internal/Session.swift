@@ -155,9 +155,10 @@ final class Session: Sendable {
     do {
       return try JSON.decoder.decode(Answer.self, from: data)
     } catch {
-      log.error("\(Self.logName(endpoint)): cannot read the answer: \(error)")
+      let reason = JSON.unreadable(error)
+      log.error("\(Self.logName(endpoint)): cannot read the answer: \(reason)")
       throw VeraHubError(
-        .unexpected, "VeraHub's answer does not match what this SDK version expects: \(error).")
+        .unexpected, "VeraHub's answer does not match what this SDK version expects: \(reason).")
     }
   }
 

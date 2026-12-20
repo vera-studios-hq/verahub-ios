@@ -21,7 +21,7 @@ Version**, and add:
 With `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/vera-studios-hq/verahub-ios", .upToNextMinor(from: "0.2.0")),
+.package(url: "https://github.com/vera-studios-hq/verahub-ios", .upToNextMinor(from: "0.3.0")),
 ```
 
 A version rule needs a [release](https://github.com/vera-studios-hq/verahub-ios/releases). Before
@@ -88,6 +88,9 @@ offer, and a new code for it comes later (its `nextRevealAt`): revealing it answ
 `.revealed(code, created: false)` with the held code. The second coupon gives a new code,
 `created: true`, which is the user's for good: revealing it again answers that code with
 `created: false`.
+A report of a code answers as on a deployment too: once, and then `.alreadyReported` for 24
+hours, with the code's `codeReport` showing it; a comment VeraHub would refuse throws
+`unexpected`.
 
 To see your other states, pass options: `reveal: .unavailable(.soldOut)` answers every reveal of
 a coupon the user holds no code of as unavailable, `reveal: .rateLimited(retryAfter: 30)` refuses
@@ -214,6 +217,43 @@ Every coupon and coupon code carries a click-out. Open its `url` unaltered in th
 or an in-app browser tab (`SFSafariViewController`), never in a web view. Do not store it: use the
 one that comes with the offer or code each time you load it.
 
+### Report a code that did not work
+
+When a code fails at the brand's shop, the user can report it from your app; someone at VeraHub
+follows it up, and the app gets no follow-up status. Offer a button at the code with an optional
+comment, and thank the user:
+
+```swift
+// The button: disabled while reporting is not allowed, hidden for an expired code.
+let canReport = couponCode.codeReport?.isAllowed ?? true
+let showButton = !couponCode.isExpired
+
+switch try await client.reportCouponCode(couponCode, comment: comment) {
+case .reported:
+  showThanks()
+case .alreadyReported:
+  showThanks(reportedToday: true)                      // a result, not an error
+case .expired:
+  hideReportButton()
+case .notAllowed:
+  disableReportButton()                                // a refusal this SDK version does not know
+}
+```
+
+A code can be reported once in 24 hours; within them a report answers `.alreadyReported` with
+`nextReportAt`, and stores nothing. The SDK retries a report whose answer was lost, so a first
+report can also answer `.alreadyReported`: thank the user either way. `.notAllowed` is VeraHub
+refusing the report for a reason this SDK version does not know; nothing was stored.
+`codeReport` says whether a report is allowed now and, after one, `nextReportAt`; read it again
+with the code after a report. It is `nil` only when VeraHub's answer did not carry it.
+
+A comment holds up to 500 Unicode scalars (`comment.unicodeScalars.count`) as you pass it, and
+its only allowed control character is the line feed: tabs, carriage returns (so `\r\n`), and
+other control characters are refused. VeraHub refuses a comment that breaks these rules, and the
+call throws `unexpected`, so limit and clean the text field before you pass it. VeraHub stores
+the comment trimmed, and a blank one as none. `reportCouponCode(couponCodeId:comment:)` reports
+by id; an id the user holds no code with throws `couponCodeNotFound`.
+
 ## Errors
 
 Calls throw `VeraHubError`; branch on its `kind`:
@@ -236,7 +276,7 @@ Calls throw `VeraHubError`; branch on its `kind`:
 
 Its `message` is for developers; show users your own words. An error your token callback throws
 is rethrown unchanged, except a cancellation of its own (`unexpected`). A reveal that gives no
-code is a result, not an error.
+code is a result, not an error, and so is a report that VeraHub did not store.
 
 A client whose user was deleted answers `userDeleted` until its token expires, within 60 minutes.
 The next token your backend issues for that `userId`, to this client or a new one, starts a new

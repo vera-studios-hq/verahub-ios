@@ -17,7 +17,7 @@ import Foundation
 /// ```
 public final class VeraHubClient: Sendable {
   /// This SDK's version, as it names itself to VeraHub.
-  public static let sdkVersion = "0.2.0"
+  public static let sdkVersion = "0.3.0"
 
   /// The end user this client acts for.
   public let userId: String
@@ -235,6 +235,60 @@ public final class VeraHubClient: Sendable {
       WireCouponCode.self,
       .get("coupon-codes", try Session.checkedId(couponCodeId, .couponCodeNotFound))
     ).model
+  }
+
+  /// Reports that a coupon code did not work at the brand's shop, with the user's comment, if
+  /// they wrote one. Someone at VeraHub follows the report up; the app gets no follow-up status.
+  ///
+  /// Offer it as a button at the code, disabled while ``CouponCode/codeReport`` is not allowed and
+  /// hidden for expired codes, then thank the user. A code can be reported once in 24 hours: a
+  /// further report is ``CodeReportResult/alreadyReported(nextReportAt:)``, not an error.
+  ///
+  /// - Parameters:
+  ///   - couponCode: The coupon code that did not work.
+  ///   - comment: What the user says about the code, as they typed it: at most 500 Unicode
+  ///     scalars (`comment.unicodeScalars.count`) as passed, with the line feed as its only
+  ///     control character; tabs, carriage returns, and other control characters are refused.
+  ///     VeraHub refuses a comment that breaks these rules, which throws
+  ///     ``VeraHubError/Kind/unexpected``. VeraHub stores it trimmed, and an empty or blank one as
+  ///     none.
+  public func reportCouponCode(_ couponCode: CouponCode, comment: String? = nil) async throws
+    -> CodeReportResult
+  {
+    try await reportCouponCode(couponCodeId: couponCode.id, comment: comment)
+  }
+
+  /// Reports a coupon code by its id, such as one your app stored. See
+  /// ``reportCouponCode(_:comment:)``. An id the user holds no coupon code with throws
+  /// ``VeraHubError/Kind/couponCodeNotFound``.
+  public func reportCouponCode(couponCodeId: String, comment: String? = nil) async throws
+    -> CodeReportResult
+  {
+    let id = try Session.checkedId(couponCodeId, .couponCodeNotFound)
+    let body = WireCodeReportRequest(comment: comment)
+    switch try await session.decodeOrProblem(
+      WireCodeReport.self, .send("POST", "coupon-codes", id, "reports") { body })
+    {
+    case .success(let (report, _)):
+      return .reported(report.model)
+    case .failure(let problem) where problem.status == 409 && problem.code == "coupon-code-expired":
+      return .expired
+    case .failure(let problem) where problem.status == 409 && problem.code == "already-reported":
+      // The session logged the answer already.
+      guard let answer = try? JSON.decoder.decode(WireAlreadyReported.self, from: problem.body)
+      else {
+        throw VeraHubError(
+          .unexpected,
+          "VeraHub answered already-reported without a readable nextReportAt.",
+          requestId: problem.requestId, status: problem.status, problemCode: problem.code)
+      }
+      return .alreadyReported(nextReportAt: answer.nextReportAt)
+    case .failure(let problem) where problem.status == 409:
+      // A refusal this version does not know, as for reveals.
+      return .notAllowed
+    case .failure(let problem):
+      throw session.error(for: problem)
+    }
   }
 
   // MARK: Consent and offer views

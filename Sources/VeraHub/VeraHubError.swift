@@ -3,7 +3,8 @@ import Foundation
 /// The error the client's calls throw. Branch on ``kind``; show users your own words, not
 /// ``message``, which is for developers.
 ///
-/// A reveal that does not give the user a coupon code is not an error: it is a ``RevealResult``.
+/// A reveal that does not give the user a coupon code is not an error: it is a ``RevealResult``;
+/// nor is a report of a coupon code that VeraHub did not store: it is a ``CodeReportResult``.
 /// An error thrown by your token callback is rethrown unchanged by the call that needed the token,
 /// except a `CancellationError` of its own, which is ``Kind/unexpected``; the client calls the
 /// callback again for a later call, and, after growing pauses, for its own background sends.
@@ -35,7 +36,8 @@ public struct VeraHubError: Error, Sendable, CustomStringConvertible {
     /// revealed now is a ``RevealResult/unavailable(_:)`` instead.
     public static let couponNotFound = Kind(name: "couponNotFound")
     /// The user holds no coupon code with the id passed to
-    /// ``VeraHubClient/couponCode(couponCodeId:)``.
+    /// ``VeraHubClient/couponCode(couponCodeId:)`` or
+    /// ``VeraHubClient/reportCouponCode(couponCodeId:comment:)``.
     public static let couponCodeNotFound = Kind(name: "couponCodeNotFound")
     /// VeraHub can no longer continue this list. Start a new one with
     /// ``VeraHubClient/offers(category:pageSize:)`` or ``VeraHubClient/couponCodes(pageSize:)``.

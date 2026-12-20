@@ -254,7 +254,33 @@ func whereBuilt(_ method: String, _ path: String, _ body: () async throws -> Voi
         while await !couponCodes.isComplete { all += try await couponCodes.loadNext() }
         #expect(Set(all.map(\.id)) == held)
       }
+      if let reported = held.sorted().first {
+        try await whereBuilt("POST", "/v1/me/coupon-codes/{couponCodeId}/reports") {
+          try await reportACode(client, couponCodeId: reported)
+        }
+      }
     }
+  }
+
+  /// A report of a code the new user holds: stored once, then refused for 24 hours, which the
+  /// coupon code shows. Dev and the sandbox store reports without notifying anyone.
+  private func reportACode(_ client: VeraHubClient, couponCodeId: String) async throws {
+    let before = try await client.couponCode(couponCodeId: couponCodeId)
+    #expect(before.codeReport?.isAllowed == true)
+    let result = try await client.reportCouponCode(
+      before, comment: "  SDK test run: the code works; please ignore.  ")
+    guard case .reported(let report) = result else {
+      Issue.record("The first report of \(couponCodeId) answered \(result)")
+      return
+    }
+    #expect(report.couponCodeId == couponCodeId)
+    #expect(report.comment == "SDK test run: the code works; please ignore.")
+    let after = try await client.couponCode(couponCodeId: couponCodeId)
+    #expect(after.codeReport?.isAllowed == false)
+    #expect(after.codeReport?.nextReportAt == report.nextReportAt)
+    #expect(
+      try await client.reportCouponCode(couponCodeId: couponCodeId)
+        == .alreadyReported(nextReportAt: report.nextReportAt))
   }
 }
 

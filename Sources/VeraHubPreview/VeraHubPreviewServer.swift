@@ -77,7 +77,7 @@ public final class VeraHubPreviewServer: Sendable {
     benefitKinds: Set<BenefitKind>, userId: String, consent: Consent, reveal: RevealBehaviour,
     latency: Double, clock: (any SDKClock)?
   ) {
-    let transport = PreviewTransport(reveal: reveal, latency: latency, now: clock?.now() ?? Date())
+    let transport = PreviewTransport(reveal: reveal, latency: latency) { clock?.now() ?? Date() }
     self.transport = transport
     client = VeraHubClient(
       userId: userId, benefitKinds: benefitKinds, consent: consent,

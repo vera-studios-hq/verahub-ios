@@ -26,6 +26,9 @@ import VeraHub
     let couponCodeCoupons: [CouponCodeCoupon] = []
     let couponCodeOffers: [CouponCodeOffer] = []
     let results: [RevealResult] = []
+    let codeReportStates: [CodeReportState] = []
+    let codeReports: [CodeReport] = []
+    let codeReportResults: [CodeReportResult] = [.expired]
     let reasons: [RevealUnavailableReason] = [.soldOut]
     let errors: [VeraHubError] = []
     let errorKinds: [VeraHubError.Kind] = [.listExpired, .couponNotFound]
@@ -49,6 +52,9 @@ import VeraHub
     total += couponCodeCoupons.count
     total += couponCodeOffers.count
     total += results.count
+    total += codeReportStates.count
+    total += codeReports.count
+    total += codeReportResults.count
     total += reasons.count
     total += errors.count
     total += errorKinds.count
@@ -57,6 +63,6 @@ import VeraHub
     total += consents.count
     total += lists.count
     total += clients.count
-    #expect(total == 6)
+    #expect(total == 7)
   }
 }

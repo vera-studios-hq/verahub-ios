@@ -129,6 +129,9 @@ final class PreviewTransport: Transport, @unchecked Sendable {
       }
       return revealCoupon(couponId)
 
+    case "POST coupon-codes/*/reports":
+      return reportCouponCode(id, comment: body?["comment"] as? String)
+
     case "PUT consent":
       guard let analytics = body?["analytics"] as? Bool,
         let personalisation = body?["personalisation"] as? Bool
@@ -196,6 +199,36 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     couponCode["offer"] = ["id": offer["id"]!, "listed": true, "brand": offer["brand"]!]
     couponCodes.insert(couponCode, at: 0)
     return (201, couponCode)
+  }
+
+  /// A code report as a deployment answers it: once per coupon code in 24 hours, not for an
+  /// expired one; the coupon code's `codeReport` then says when it can be reported again.
+  private func reportCouponCode(_ id: String, comment: String?) -> (Int, Object?) {
+    guard let index = couponCodes.firstIndex(where: { $0["id"] as? String == id }) else {
+      return Self.problem("coupon-code-not-found")
+    }
+    if couponCodes[index]["expired"] as? Bool == true {
+      return Self.problem("coupon-code-expired")
+    }
+    let now = Date()
+    if let blocked = (couponCodes[index]["codeReport"] as? Object)?["nextReportAt"] as? String,
+      let until = Self.date(blocked), until > now
+    {
+      var problem = Self.fixture("problems/already-reported")
+      problem["nextReportAt"] = blocked
+      return (409, problem)
+    }
+    let nextReportAt = Self.format.format(now.addingTimeInterval(24 * 3600))
+    couponCodes[index]["codeReport"] = ["allowed": false, "nextReportAt": nextReportAt]
+    var report: Object = [
+      "id": UUID().uuidString.lowercased(), "couponCodeId": id,
+      "createdAt": Self.format.format(now), "nextReportAt": nextReportAt,
+    ]
+    // Stored trimmed, and an empty or blank comment as none.
+    if let comment = comment?.trimmingCharacters(in: .whitespacesAndNewlines), !comment.isEmpty {
+      report["comment"] = comment
+    }
+    return (201, report)
   }
 
   /// An offer as it stands for the user: a coupon they hold a code of waits until

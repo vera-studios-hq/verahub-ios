@@ -176,6 +176,8 @@ struct WireCouponCode: Decodable {
   let clickOut: WireClickOut
   let coupon: Coupon
   let offer: Offer
+  /// Lossy, so a coupon code whose `codeReport` this SDK version cannot read still shows.
+  let codeReport: Lossy<WireCodeReportState>?
 
   var model: CouponCode {
     CouponCode(
@@ -184,8 +186,39 @@ struct WireCouponCode: Decodable {
       coupon: CouponCodeCoupon(
         id: coupon.id, title: coupon.title, valueText: coupon.valueText,
         conditions: coupon.conditions, endsAt: coupon.endsAt, nextRevealAt: coupon.nextRevealAt),
-      offer: CouponCodeOffer(id: offer.id, isListed: offer.listed, brand: offer.brand.model))
+      offer: CouponCodeOffer(id: offer.id, isListed: offer.listed, brand: offer.brand.model),
+      codeReport: codeReport?.item?.model)
   }
+}
+
+struct WireCodeReportState: Decodable {
+  let allowed: Bool
+  let nextReportAt: Date?
+
+  var model: CodeReportState { CodeReportState(isAllowed: allowed, nextReportAt: nextReportAt) }
+}
+
+struct WireCodeReport: Decodable {
+  let id: String
+  let couponCodeId: String
+  let comment: String?
+  let createdAt: Date
+  let nextReportAt: Date
+
+  var model: CodeReport {
+    CodeReport(
+      id: id, couponCodeId: couponCodeId, comment: comment, createdAt: createdAt,
+      nextReportAt: nextReportAt)
+  }
+}
+
+struct WireCodeReportRequest: Encodable, Sendable {
+  let comment: String?
+}
+
+/// The extension of the problem `already-reported`.
+struct WireAlreadyReported: Decodable {
+  let nextReportAt: Date
 }
 
 struct WireCouponCodeList: Decodable {

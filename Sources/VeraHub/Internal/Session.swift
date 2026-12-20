@@ -63,6 +63,8 @@ struct Problem: Error, Sendable {
   let detail: String?
   let requestId: String?
   let retryAfter: Double?
+  /// The problem's JSON, for a call that reads a problem's extension.
+  let body: Data
 }
 
 /// Sends requests for one end user: the token, the three VeraHub headers, retries of transient
@@ -348,7 +350,8 @@ final class Session: Sendable {
     return Problem(
       status: response.statusCode, code: wire?.code, detail: wire?.detail,
       requestId: wire?.requestId ?? response.value(forHTTPHeaderField: "X-Request-Id"),
-      retryAfter: response.value(forHTTPHeaderField: "Retry-After").flatMap(retryAfter))
+      retryAfter: response.value(forHTTPHeaderField: "Retry-After").flatMap(retryAfter),
+      body: data)
   }
 
   /// `Retry-After` in whole seconds, as the spec declares it, at most a day; any other form is

@@ -177,6 +177,35 @@ public struct CouponCode: Sendable, Hashable, Identifiable {
   public let coupon: CouponCodeCoupon
   /// The offer it came from.
   public let offer: CouponCodeOffer
+  /// Whether the user can report now that the code did not work at the brand's shop
+  /// (``VeraHubClient/reportCouponCode(_:comment:)``); `nil` when VeraHub's answer did not say.
+  public let codeReport: CodeReportState?
+}
+
+/// Whether a coupon code can be reported now, from ``CouponCode/codeReport``.
+///
+/// Offer the report at the code, and disable it while ``isAllowed`` is `false`; hide it for an
+/// expired code.
+public struct CodeReportState: Sendable, Hashable {
+  /// Whether the user can report the code now: `false` for an expired code and within 24 hours of
+  /// its last report, and possibly for other reasons later. Read it rather than working it out.
+  public let isAllowed: Bool
+  /// While a report of the last 24 hours blocks a new one: when the code can be reported again.
+  public let nextReportAt: Date?
+}
+
+/// A report that a coupon code did not work at the brand's shop, which VeraHub stored. Someone at
+/// VeraHub follows it up; the app gets no follow-up status.
+public struct CodeReport: Sendable, Hashable, Identifiable {
+  public let id: String
+  /// The coupon code reported.
+  public let couponCodeId: String
+  /// The comment as VeraHub stored it: trimmed; `nil` when the user wrote none.
+  public let comment: String?
+  /// When the report was made.
+  public let createdAt: Date
+  /// When the coupon code can be reported again, 24 hours after this report.
+  public let nextReportAt: Date
 }
 
 /// The coupon a coupon code came from.

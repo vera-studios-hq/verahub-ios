@@ -88,6 +88,31 @@ import VeraHubPreview
     #expect(try await client.couponCodes().loadNext().count == 1)
   }
 
+  @Test func aCodeCanBeReportedOnceADayAsOnADeployment() async throws {
+    let client = VeraHubPreviewServer(benefitKinds: [.coupon], latency: 0).client
+    let held = try #require(try await client.couponCodes().loadNext().first)
+    #expect(held.codeReport?.isAllowed == true)
+
+    let result = try await client.reportCouponCode(held, comment: "  Not valid at checkout. ")
+    let report = try #require(result.report)
+    #expect(report.couponCodeId == held.id)
+    #expect(report.comment == "Not valid at checkout.")
+    #expect(report.nextReportAt.timeIntervalSince(report.createdAt) == 24 * 3600)
+
+    let after = try await client.couponCode(couponCodeId: held.id)
+    #expect(after.codeReport?.isAllowed == false)
+    #expect(after.codeReport?.nextReportAt == report.nextReportAt)
+    #expect(
+      try await client.reportCouponCode(held)
+        == .alreadyReported(nextReportAt: report.nextReportAt))
+    do {
+      _ = try await client.reportCouponCode(couponCodeId: "nope")
+      Issue.record("Expected couponCodeNotFound")
+    } catch let error as VeraHubError {
+      #expect(error.kind == .couponCodeNotFound)
+    }
+  }
+
   @Test func anUnknownCouponOrCouponCodeIsNotFound() async throws {
     let client = VeraHubPreviewServer(benefitKinds: [.coupon], latency: 0).client
     do {

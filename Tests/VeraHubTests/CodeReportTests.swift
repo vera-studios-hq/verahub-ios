@@ -1,0 +1,174 @@
+import Foundation
+import Testing
+
+@testable import VeraHub
+
+@Suite struct CodeReportTests {
+  private let couponCodeId = "019a8f2e-7c41-7d30-9b5e-3f0c2a6d8e14"
+  private var reportsPath: String { "/v1/me/coupon-codes/\(couponCodeId)/reports" }
+
+  @Test func aReportWithACommentSendsItAndReadsTheReport() async throws {
+    let api = FakeAPI()
+    api.on(
+      "POST", reportsPath, Answer(status: 201, body: fixture("responses/reportCouponCode.201")))
+    let client = makeClient(api)
+
+    let result = try await client.reportCouponCode(
+      couponCodeId: couponCodeId, comment: "The shop says the code is not valid.")
+
+    guard case .reported(let report) = result else {
+      Issue.record("expected reported, got \(result)")
+      return
+    }
+    #expect(report.id == "019a9a41-5b20-7c83-8e1f-2d4b6c8a0f35")
+    #expect(report.couponCodeId == couponCodeId)
+    #expect(report.comment == "The shop says the code is not valid.")
+    #expect(report.createdAt == date("2026-12-07T18:05:00.000Z"))
+    #expect(report.nextReportAt == date("2026-12-08T18:05:00.000Z"))
+    let sent = try #require(api.received("POST", reportsPath).first)
+    #expect(
+      sent.bodyJSON as NSDictionary == json(fixture("requests/reportCouponCode")) as! NSDictionary)
+    #expect(sent.query.isEmpty)
+  }
+
+  @Test func aReportWithoutACommentSendsAnEmptyObject() async throws {
+    let api = FakeAPI()
+    var answer = json(fixture("responses/reportCouponCode.201")) as! [String: Any]
+    answer.removeValue(forKey: "comment")
+    let body = try JSONSerialization.data(withJSONObject: answer)
+    api.on("POST", reportsPath, Answer(status: 201, body: body))
+    let client = makeClient(api)
+    let couponCode = try await couponCodeFromFixture(client, api)
+
+    let result = try await client.reportCouponCode(couponCode)
+
+    #expect(result.report?.comment == nil)
+    #expect(api.received("POST", reportsPath).map { $0.bodyJSON.isEmpty } == [true])
+  }
+
+  @Test func aCodeReportedWithinADayIsAResultWithWhenItCanBeReportedAgain() async throws {
+    let api = FakeAPI()
+    api.on("POST", reportsPath, .problem("already-reported"))
+    let result = try await makeClient(api).reportCouponCode(couponCodeId: couponCodeId)
+    #expect(result == .alreadyReported(nextReportAt: date("2026-12-08T18:05:00.000Z")))
+    #expect(result.report == nil)
+  }
+
+  @Test func anExpiredCodeIsAResult() async throws {
+    let api = FakeAPI()
+    api.on("POST", reportsPath, .problem("coupon-code-expired"))
+    #expect(try await makeClient(api).reportCouponCode(couponCodeId: couponCodeId) == .expired)
+  }
+
+  @Test func aCodeTheUserDoesNotHoldIsCouponCodeNotFound() async throws {
+    let api = FakeAPI()
+    api.on("POST", "/v1/me/coupon-codes/cc-1/reports", .problem("coupon-code-not-found"))
+    let client = makeClient(api)
+    #expect(
+      await veraHubError { try await client.reportCouponCode(couponCodeId: "cc-1") }?.kind
+        == .couponCodeNotFound)
+    // An id no coupon code can have is not sent.
+    for id in ["", ".", "..", String(repeating: "a", count: 65)] {
+      #expect(
+        await veraHubError { try await client.reportCouponCode(couponCodeId: id) }?.kind
+          == .couponCodeNotFound)
+    }
+    #expect(api.received.filter { $0.path.hasSuffix("/reports") }.count == 1)
+  }
+
+  @Test func anIdIsOneEncodedPathSegment() async throws {
+    let api = FakeAPI()
+    api.on("POST", "/v1/me/coupon-codes/a/b?c/reports", .problem("coupon-code-not-found"))
+    let client = makeClient(api)
+    _ = await veraHubError { try await client.reportCouponCode(couponCodeId: "a/b?c") }
+    #expect(
+      api.received.filter { $0.method == "POST" }.map(\.rawPath)
+        == ["/v1/me/coupon-codes/a%2Fb%3Fc/reports"])
+  }
+
+  @Test func anAlreadyReportedAnswerWithoutItsTimeIsUnexpected() async throws {
+    let api = FakeAPI()
+    var problem = json(fixture("problems/already-reported")) as! [String: Any]
+    problem.removeValue(forKey: "nextReportAt")
+    let body = try JSONSerialization.data(withJSONObject: problem)
+    api.on("POST", reportsPath, Answer(status: 409, body: body))
+    let error = await veraHubError {
+      try await makeClient(api).reportCouponCode(couponCodeId: couponCodeId)
+    }
+    #expect(error?.kind == .unexpected)
+    #expect(error?.problemCode == "already-reported")
+  }
+
+  @Test func anUnknownConflictIsAnError() async throws {
+    let api = FakeAPI()
+    api.on(
+      "POST", reportsPath,
+      Answer(
+        status: 409,
+        body: Data(
+          #"{"type":"/problems/later","code":"later","title":"Conflict","status":409}"#.utf8)))
+    let error = await veraHubError {
+      try await makeClient(api).reportCouponCode(couponCodeId: couponCodeId)
+    }
+    #expect(error?.kind == .unexpected)
+    #expect(error?.problemCode == "later")
+  }
+
+  @Test func aCouponCodeReadsWhetherItCanBeReported() async throws {
+    let api = FakeAPI()
+    let client = makeClient(api)
+    #expect(
+      try await couponCodeFromFixture(client, api).codeReport
+        == CodeReportState(isAllowed: true, nextReportAt: nil))
+
+    var blocked = json(fixture("responses/getCouponCode.200")) as! [String: Any]
+    blocked["codeReport"] = ["allowed": false, "nextReportAt": "2026-12-08T18:05:00.000Z"]
+    api.on(
+      "GET", "/v1/me/coupon-codes/blocked",
+      Answer(status: 200, body: try JSONSerialization.data(withJSONObject: blocked)))
+    let couponCode = try await client.couponCode(couponCodeId: "blocked")
+    #expect(couponCode.codeReport?.isAllowed == false)
+    #expect(couponCode.codeReport?.nextReportAt == date("2026-12-08T18:05:00.000Z"))
+  }
+
+  @Test func aCouponCodeWithoutCodeReportOrWithAnUnreadableOneStillReads() async throws {
+    let api = FakeAPI()
+    var without = json(fixture("responses/getCouponCode.200")) as! [String: Any]
+    without.removeValue(forKey: "codeReport")
+    var unreadable = without
+    unreadable["codeReport"] = "yes"
+    api.on(
+      "GET", "/v1/me/coupon-codes/older",
+      Answer(status: 200, body: try JSONSerialization.data(withJSONObject: without)))
+    api.on(
+      "GET", "/v1/me/coupon-codes/odd",
+      Answer(status: 200, body: try JSONSerialization.data(withJSONObject: unreadable)))
+    let client = makeClient(api)
+    for id in ["older", "odd"] {
+      let couponCode = try await client.couponCode(couponCodeId: id)
+      #expect(couponCode.code == "ALPEN-7K4Q-92XD")
+      #expect(couponCode.codeReport == nil)
+    }
+  }
+
+  @Test func everyFixtureWithACouponCodeCarriesItsCodeReport() async throws {
+    let api = FakeAPI()
+    api.on("GET", "/v1/me/coupon-codes", .ok(json: lastPage("responses/listCouponCodes.200")))
+    api.on("GET", "/v1/me/offers/o-1", .ok("responses/getOffer.200"))
+    api.on(
+      "POST", "/v1/me/coupon-codes",
+      Answer(status: 201, body: fixture("responses/revealCoupon.201")))
+    let client = makeClient(api)
+    let allowed = CodeReportState(isAllowed: true, nextReportAt: nil)
+    #expect(try await client.couponCodes().loadNext().map(\.codeReport) == [allowed])
+    #expect(try await client.offerDetail(offerId: "o-1").couponCodes.map(\.codeReport) == [allowed])
+    #expect(try await client.reveal(couponId: "c-1").couponCode?.codeReport == allowed)
+  }
+
+  private func couponCodeFromFixture(_ client: VeraHubClient, _ api: FakeAPI) async throws
+    -> CouponCode
+  {
+    api.on("GET", "/v1/me/coupon-codes/\(couponCodeId)", .ok("responses/getCouponCode.200"))
+    return try await client.couponCode(couponCodeId: couponCodeId)
+  }
+}

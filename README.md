@@ -311,8 +311,9 @@ The click-outs the user opens reach VeraHub through the browser, linked to the u
 Product Interaction covers them. VeraHub keeps the user's coupon codes, click-outs, and reports
 whatever the consent. With analytics consent it also keeps their lists, opens, views, and reveals,
 with the device values above; without it, only counts that name no user. The label has no place
-for consent, so declare Analytics either way. The SDK writes nothing to the device, reads no advertising identifier, and
-the `VeraHubPreview` module, which does not belong in the app you release, sends nothing.
+for consent, so declare Analytics either way. The SDK writes nothing to the device, reads no
+advertising identifier, and the `VeraHubPreview` module, which does not belong in the app you
+release, sends nothing.
 
 ## Versions
 

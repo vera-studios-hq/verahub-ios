@@ -291,6 +291,29 @@ To see what the SDK does, pass `logLevel: .info` (or `.debug`) and filter the co
 subsystem `io.verahub.sdk`. Logs never contain a token or a code; they name each request by its
 path, offer and coupon code ids included, so keep logging off in the app you release.
 
+## Privacy
+
+The `VeraHub` module ships a privacy manifest, `PrivacyInfo.xcprivacy`, which Xcode adds to your
+app's privacy report (**Product › Archive**, then **Generate Privacy Report** in the Organizer).
+The SDK calls none of Apple's required-reason APIs and does not track. VeraHub is the SDK's
+recipient, a third party for your app, so your app's privacy label in App Store Connect covers
+what the SDK sends. Declare each of these as **linked to the user** and **not used for tracking**:
+
+| Data type (App Store Connect)       | Purposes                     | What the SDK sends                                                                                 |
+| ----------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| Identifiers › User ID               | App Functionality, Analytics | The `userId` you create the client with.                                                           |
+| Usage Data › Product Interaction    | App Functionality, Analytics | The lists, details, and reveals the user asks for, and with analytics consent the offer views.     |
+| User Content › Customer Support     | App Functionality            | A report of a code that did not work, with the user's comment; only if your app offers the report. |
+| Diagnostics › Other Diagnostic Data | App Functionality, Analytics | The SDK and OS version, your app's version and build, and the device model.                        |
+| Other Data › Other Data Types       | Analytics                    | The language and region settings and the time zone.                                                |
+
+The click-outs the user opens reach VeraHub through the browser, linked to the user as well;
+Product Interaction covers them. VeraHub keeps the user's coupon codes, click-outs, and reports
+whatever the consent. With analytics consent it also keeps their lists, opens, views, and reveals,
+with the device values above; without it, only counts that name no user. The label has no place
+for consent, so declare Analytics either way. The SDK writes nothing to the device, reads no advertising identifier, and
+the `VeraHubPreview` module, which does not belong in the app you release, sends nothing.
+
 ## Versions
 
 The SDK uses semantic versioning, and its releases are tagged `x.y.z`. The VeraHub SDKs share

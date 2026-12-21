@@ -5,6 +5,13 @@ tag; its release notes link it. The VeraHub SDKs share major and minor versions:
 ([`verahub-android`](https://github.com/vera-studios-hq/verahub-android)) at the same minor
 version has the same features.
 
+## Unreleased
+
+- The `VeraHub` module ships a privacy manifest (`PrivacyInfo.xcprivacy`), which Xcode adds to
+  your app's privacy report: no tracking, no required-reason API, and the data the SDK sends to
+  VeraHub. The README's Privacy section lists what your app's privacy label declares because of
+  it.
+
 ## 0.3.1
 
 - An answer from VeraHub that this SDK version cannot read is named in the log and in the

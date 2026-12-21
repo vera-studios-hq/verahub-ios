@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Prints the categories of Apple's required-reason APIs a compiled Mach-O object calls, one per
-# line, sorted: the symbols it imports and the Objective-C selectors it sends, which is what App
-# Store Connect looks for in an uploaded binary. For macOS, with Xcode's command line tools.
+# line, sorted: the symbols it imports and the Objective-C selectors it sends. This approximates
+# App Store Connect's check of an uploaded binary, which Apple does not document. For macOS, with
+# Xcode's command line tools.
 #
 #   scripts/required-reason-apis <object>...
 #   scripts/required-reason-apis --self-test
@@ -10,8 +11,10 @@
 # and fails unless every category is found in it, and none in an object that calls none. CI runs
 # it before it compares the SDK's object with the privacy manifest.
 #
-# The lists follow Apple's "Describing use of required reason API"; a new category there is added
-# here and to the probe.
+# The lists hold every API of Apple's "Describing use of required reason API", plus a few that
+# reach the same data and are listed to be safe (`fileCreationDate`, the `attributesOf…`
+# selectors); a new category there is added here and to the probe. The self-test proves one hit
+# per category, not each entry.
 set -euo pipefail
 
 # <category> <symbol or selector>, a symbol with its leading underscore.
@@ -56,20 +59,20 @@ EOF
 }
 
 categories() {
-  local names
-  # Imported symbols, without a variant suffix (`_stat$INODE64`), and the selectors in the
-  # object's method name section.
-  names="$(
-    {
-      xcrun nm -u -j "$@" | sed 's/[$]INODE64$//'
-      for object in "$@"; do
-        xcrun otool -X -v -s __TEXT __objc_methname "$object" | sed -E 's/^[0-9a-f]+[[:space:]]+//'
-      done
-    } | sort -u
-  )"
+  local names object
+  names="$(mktemp)"
+  # Imported symbols and the selectors in each object's method name section, each a plain
+  # command, so a failing tool fails the script instead of leaving the list short.
+  xcrun nm -u -j "$@" >"$names"
+  for object in "$@"; do
+    xcrun otool -X -v -s __TEXT __objc_methname "$object" >>"$names"
+  done
+  # Without a symbol's variant suffix (`_stat$INODE64`) or a leading address.
+  sed -E -e 's/[$]INODE64$//' -e 's/^[0-9a-f]+[[:space:]]+//' "$names" | sort -u >"$names.sorted"
   apis | while read -r category name; do
-    if grep -qxF -- "$name" <<<"$names"; then echo "$category"; fi
+    if grep -qxF -- "$name" "$names.sorted"; then echo "$category"; fi
   done | sort -u
+  rm -f "$names" "$names.sorted"
 }
 
 self_test() {

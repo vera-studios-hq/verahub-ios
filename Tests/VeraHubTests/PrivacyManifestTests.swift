@@ -37,11 +37,13 @@ import Testing
       // A report of a code that did not work, with the user's comment, which VeraHub follows up.
       "NSPrivacyCollectedDataTypeCustomerSupport": [appFunctionality],
       // `VeraHub-Client`: SDK and OS version, app version and build, and the device model, which
-      // VeraHub stores with the user's events and checks for an SDK it no longer serves.
+      // VeraHub stores with the user's events; it checks the SDK version for one it no longer
+      // serves.
       "NSPrivacyCollectedDataTypeOtherDiagnosticData": [appFunctionality, analytics],
-      // `VeraHub-Client`: language and region settings, and the time zone, stored with the user's
-      // events.
-      "NSPrivacyCollectedDataTypeOtherDataTypes": [analytics],
+      // The user's consent choices (`PUT /v1/me/consent`), which VeraHub keeps and follows; and
+      // from `VeraHub-Client`, the language and region settings and the time zone, stored with the
+      // user's events.
+      "NSPrivacyCollectedDataTypeOtherDataTypes": [appFunctionality, analytics],
     ]
     let declared = try #require(
       Self.manifest()["NSPrivacyCollectedDataTypes"] as? [[String: Any]])

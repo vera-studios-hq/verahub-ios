@@ -20,8 +20,11 @@ What the SDK is: [README.md](README.md). This file covers how it is built.
   release's tag.
 - `Sources/VeraHub/PrivacyInfo.xcprivacy`: Apple's privacy manifest, which Xcode adds to an app's
   privacy report. CI fails when the iOS build's object files call a required-reason API it does
-  not declare, or it declares one they do not call (`scripts/required-reason-apis`, which looks
-  for them as App Store Connect does); its data types a test can only pin. A change of what the
+  not declare, or it declares one they do not call (`scripts/required-reason-apis`, which
+  approximates App Store Connect's undocumented check); its data types a test can only pin. It
+  declares no tracking: VeraHub passes networks only a random click id, never a user. Using a
+  network's or advertiser's report by click id for anything tied to an end user, ingested or by
+  hand, reopens that declaration and its purposes before it is built. A change of what the
   SDK sends, or of what VeraHub keeps of it, changes the manifest, the README's Privacy section,
   and the Swift SDK page of the publisher documentation (in VeraHub's repository) together.
 - `fixtures/`: JSON taken from the spec's examples, which every SDK must parse: `responses/`
@@ -149,10 +152,10 @@ a change of behaviour it describes, lands in all three.
 - A new benefit kind lands in a minor version: it reaches only apps that state it, so apps
   compile and behave unchanged.
 - Tags are plain versions (`0.2.0`).
-- A release: set `VeraHubClient.sdkVersion`, add the version's section to `CHANGELOG.md`, merge,
-  then run the Release workflow on `main` with the version. It checks both, that the tag is new,
-  and that CI passed on the commit, tags it, and publishes the release with notes linking the spec
-  at the tag.
+- A release: set `VeraHubClient.sdkVersion`, add the version's section to `CHANGELOG.md` (or
+  rename its `## Unreleased` section to the version), merge, then run the Release workflow on
+  `main` with the version. It checks both, that the tag is new, and that CI passed on the commit,
+  tags it, and publishes the release with notes linking the spec at the tag.
 - A release's notes are the section of `CHANGELOG.md` headed by its tag (`## 0.2.0`), with
   wrapped lines joined (`scripts/release-notes <tag>`). They are written for publishers and never
   refer to VeraHub's repository (an issue, a pull request, a commit); the release workflow refuses

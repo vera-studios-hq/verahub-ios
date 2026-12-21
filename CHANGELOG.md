@@ -9,8 +9,8 @@ version has the same features.
 
 - The `VeraHub` module ships a privacy manifest (`PrivacyInfo.xcprivacy`), which Xcode adds to
   your app's privacy report: no tracking, no required-reason API, and the data the SDK sends to
-  VeraHub. The README's Privacy section lists what your app's privacy label declares because of
-  it.
+  VeraHub, the user's consent choices included. The README's Privacy section lists what your
+  app's privacy label declares because of it.
 
 ## 0.3.1
 

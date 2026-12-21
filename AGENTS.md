@@ -18,6 +18,15 @@ What the SDK is: [README.md](README.md). This file covers how it is built.
   public URL. `spec/source.json` names the VeraHub commit it came from, for maintainers only:
   publishers cannot open VeraHub's repository, so release notes link `spec/publisher.json` at the
   release's tag.
+- `Sources/VeraHub/PrivacyInfo.xcprivacy`: Apple's privacy manifest, which Xcode adds to an app's
+  privacy report. CI fails when the iOS build's object files call a required-reason API it does
+  not declare, or it declares one they do not call (`scripts/required-reason-apis`, which
+  approximates App Store Connect's undocumented check); its data types a test can only pin. It
+  declares no tracking: VeraHub passes networks only a random click id, never a user. Using a
+  network's or advertiser's report by click id for anything tied to an end user, ingested or by
+  hand, reopens that declaration and its purposes before it is built. A change of what the
+  SDK sends, or of what VeraHub keeps of it, changes the manifest, the README's Privacy section,
+  and the Swift SDK page of the publisher documentation (in VeraHub's repository) together.
 - `fixtures/`: JSON taken from the spec's examples, which every SDK must parse: `responses/`
   (`<operationId>.<status>.json`), `requests/` (`<operationId>.json`), and `problems/`
   (`<code>.json`). Never edit them by hand.
@@ -113,12 +122,18 @@ a change of behaviour it describes, lands in all three.
   `swift format lint --strict`, a build with warnings as errors, the tests). Without Swift on
   `PATH` it runs in the official Swift image with Podman or Docker. Run it before every commit.
 - `swift test --filter <Suite>/<test>`: one test.
+- `scripts/required-reason-apis <object>...`: the required-reason API categories a compiled
+  object calls (macOS only; `--self-test` checks the scan on a probe). CI compares the iOS
+  build's with the privacy manifest.
 - `scripts/check-addresses`: resolves the package at the old and the new address; CI runs it on
   every run and daily.
 - Untested: CI runs the tests on Linux and macOS 15 only, so the iOS 15 to 17 Foundation (date
   parsing, `URL` strictness) is compiled for but never executed. The background time is tested
   on a stand-in for `performExpiringActivity`: whether iOS grants it at the background transition,
-  and how long, is not tested and needs a check on a device; tvOS and visionOS are not built.
+  and how long, is not tested and needs a check on a device; tvOS and visionOS are not built. CI
+  checks that the iOS build's resource bundle carries the privacy manifest and that it declares
+  the build's required-reason APIs; Xcode's privacy report itself comes only from an archive in
+  Xcode, which CI does not make.
 - Tests against a deployment: set `VERAHUB_API_URL` and `VERAHUB_API_KEY` (a publisher API key of
   a test app there) and run `swift test --filter VeraHubIntegrationTests` (skipped without them).
   CI runs them against the development deployment, whose seeded test app's key is public on
@@ -137,10 +152,10 @@ a change of behaviour it describes, lands in all three.
 - A new benefit kind lands in a minor version: it reaches only apps that state it, so apps
   compile and behave unchanged.
 - Tags are plain versions (`0.2.0`).
-- A release: set `VeraHubClient.sdkVersion`, add the version's section to `CHANGELOG.md`, merge,
-  then run the Release workflow on `main` with the version. It checks both, that the tag is new,
-  and that CI passed on the commit, tags it, and publishes the release with notes linking the spec
-  at the tag.
+- A release: set `VeraHubClient.sdkVersion`, add the version's section to `CHANGELOG.md` (or
+  rename its `## Unreleased` section to the version), merge, then run the Release workflow on
+  `main` with the version. It checks both, that the tag is new, and that CI passed on the commit,
+  tags it, and publishes the release with notes linking the spec at the tag.
 - A release's notes are the section of `CHANGELOG.md` headed by its tag (`## 0.2.0`), with
   wrapped lines joined (`scripts/release-notes <tag>`). They are written for publishers and never
   refer to VeraHub's repository (an issue, a pull request, a commit); the release workflow refuses

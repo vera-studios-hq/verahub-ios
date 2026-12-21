@@ -63,8 +63,41 @@ jobs:
         run: |
           for destination in "generic/platform=iOS" "generic/platform=iOS Simulator"; do
             xcodebuild build -scheme VeraHub-Package -destination "$destination" \
-              SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -quiet
+              -derivedDataPath .build/xcode SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -quiet
           done
+      # The resource bundle an app embeds, where Xcode's privacy report finds the manifest.
+      - name: The iOS build carries the privacy manifest
+        shell: bash
+        run: |
+          for products in Debug-iphoneos Debug-iphonesimulator; do
+            manifest=".build/xcode/Build/Products/$products/VeraHub_VeraHub.bundle/PrivacyInfo.xcprivacy"
+            plutil -lint "$manifest"
+            cmp "$manifest" Sources/VeraHub/PrivacyInfo.xcprivacy
+          done
+      # App Store Connect looks for these APIs in the binary (the script approximates its check);
+      # the manifest declares exactly those the Release build, as apps ship it, calls.
+      - name: The manifest declares the required-reason APIs the iOS build calls
+        shell: bash
+        run: |
+          scripts/required-reason-apis --self-test
+          xcodebuild build -scheme VeraHub-Package -destination "generic/platform=iOS" \
+            -configuration Release -derivedDataPath .build/xcode -quiet
+          objects=()
+          while IFS= read -r -d '' object; do objects+=("$object"); done < <(
+            find .build/xcode/Build/Intermediates.noindex \
+              -path '*/Release-iphoneos/VeraHub.build/Objects-normal/*/*.o' -print0)
+          if [ "${#objects[@]}" -eq 0 ]; then
+            echo "::error::No object files of the VeraHub target in the iOS Release build"
+            exit 1
+          fi
+          called="$(scripts/required-reason-apis "${objects[@]}")"
+          declared="$(plutil -extract NSPrivacyAccessedAPITypes json -o - \
+            Sources/VeraHub/PrivacyInfo.xcprivacy | jq -r '.[].NSPrivacyAccessedAPIType' | sort -u)"
+          echo "Scanned ${#objects[@]} object files; called: ${called:-none}; declared: ${declared:-none}"
+          if [ "$called" != "$declared" ]; then
+            echo "::error::The iOS build calls [${called}], the manifest declares [${declared}]"
+            exit 1
+          fi
       - run: swift test
 
   addresses:

@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# Prints the categories of Apple's required-reason APIs a compiled Mach-O object calls, one per
+# line, sorted: the symbols it imports and the Objective-C selectors it sends. This approximates
+# App Store Connect's check of an uploaded binary, which Apple does not document. For macOS, with
+# Xcode's command line tools.
+#
+#   scripts/required-reason-apis <object>...
+#   scripts/required-reason-apis --self-test
+#
+# --self-test compiles, for iOS as CI's objects are, a probe that calls one API of each category,
+# and fails unless every category is found in it, and none in an object that calls none. CI runs
+# it before it compares the SDK's object with the privacy manifest.
+#
+# The lists hold every API of Apple's "Describing use of required reason API", plus a few that
+# reach the same data and are listed to be safe (`fileCreationDate`, the `attributesOf…`
+# selectors); a new category there is added here and to the probe. The self-test proves one hit
+# per category, not each entry.
+set -euo pipefail
+
+# <category> <symbol or selector>, a symbol with its leading underscore.
+apis() {
+  cat <<'EOF'
+NSPrivacyAccessedAPICategoryFileTimestamp creationDate
+NSPrivacyAccessedAPICategoryFileTimestamp modificationDate
+NSPrivacyAccessedAPICategoryFileTimestamp fileModificationDate
+NSPrivacyAccessedAPICategoryFileTimestamp fileCreationDate
+NSPrivacyAccessedAPICategoryFileTimestamp attributesOfItemAtPath:error:
+NSPrivacyAccessedAPICategoryFileTimestamp _NSURLContentModificationDateKey
+NSPrivacyAccessedAPICategoryFileTimestamp _NSURLCreationDateKey
+NSPrivacyAccessedAPICategoryFileTimestamp _NSFileCreationDate
+NSPrivacyAccessedAPICategoryFileTimestamp _NSFileModificationDate
+NSPrivacyAccessedAPICategoryFileTimestamp _getattrlist
+NSPrivacyAccessedAPICategoryFileTimestamp _getattrlistbulk
+NSPrivacyAccessedAPICategoryFileTimestamp _fgetattrlist
+NSPrivacyAccessedAPICategoryFileTimestamp _getattrlistat
+NSPrivacyAccessedAPICategoryFileTimestamp _stat
+NSPrivacyAccessedAPICategoryFileTimestamp _fstat
+NSPrivacyAccessedAPICategoryFileTimestamp _fstatat
+NSPrivacyAccessedAPICategoryFileTimestamp _lstat
+NSPrivacyAccessedAPICategorySystemBootTime systemUptime
+NSPrivacyAccessedAPICategorySystemBootTime _mach_absolute_time
+NSPrivacyAccessedAPICategoryDiskSpace attributesOfFileSystemForPath:error:
+NSPrivacyAccessedAPICategoryDiskSpace _NSURLVolumeAvailableCapacityKey
+NSPrivacyAccessedAPICategoryDiskSpace _NSURLVolumeAvailableCapacityForImportantUsageKey
+NSPrivacyAccessedAPICategoryDiskSpace _NSURLVolumeAvailableCapacityForOpportunisticUsageKey
+NSPrivacyAccessedAPICategoryDiskSpace _NSURLVolumeTotalCapacityKey
+NSPrivacyAccessedAPICategoryDiskSpace _NSFileSystemFreeSize
+NSPrivacyAccessedAPICategoryDiskSpace _NSFileSystemSize
+NSPrivacyAccessedAPICategoryDiskSpace _statfs
+NSPrivacyAccessedAPICategoryDiskSpace _statvfs
+NSPrivacyAccessedAPICategoryDiskSpace _fstatfs
+NSPrivacyAccessedAPICategoryDiskSpace _fstatvfs
+NSPrivacyAccessedAPICategoryDiskSpace _getattrlist
+NSPrivacyAccessedAPICategoryDiskSpace _fgetattrlist
+NSPrivacyAccessedAPICategoryDiskSpace _getattrlistat
+NSPrivacyAccessedAPICategoryActiveKeyboards activeInputModes
+NSPrivacyAccessedAPICategoryUserDefaults _OBJC_CLASS_$_NSUserDefaults
+EOF
+}
+
+categories() {
+  local names object
+  names="$(mktemp)"
+  # Imported symbols and the selectors in each object's method name section, each a plain
+  # command, so a failing tool fails the script instead of leaving the list short.
+  xcrun nm -u -j "$@" >"$names"
+  for object in "$@"; do
+    xcrun otool -X -v -s __TEXT __objc_methname "$object" >>"$names"
+  done
+  # Without a symbol's variant suffix (`_stat$INODE64`) or a leading address.
+  sed -E -e 's/[$]INODE64$//' -e 's/^[0-9a-f]+[[:space:]]+//' "$names" | sort -u >"$names.sorted"
+  apis | while read -r category name; do
+    if grep -qxF -- "$name" "$names.sorted"; then echo "$category"; fi
+  done | sort -u
+  rm -f "$names" "$names.sorted"
+}
+
+self_test() {
+  local dir
+  dir="$(mktemp -d)"
+  # shellcheck disable=SC2064 # expanded now, as the local is gone when the script exits
+  trap "rm -rf '$dir'" EXIT
+  cat >"$dir/probe.swift" <<'EOF'
+import Foundation
+import UIKit
+
+func probe(url: URL) throws -> [Any] {
+  var info = stat()
+  stat("/", &info)
+  return [
+    try url.resourceValues(forKeys: [.creationDateKey, .volumeAvailableCapacityKey]),
+    ProcessInfo.processInfo.systemUptime,
+    UserDefaults.standard.bool(forKey: "probe"),
+    try FileManager.default.attributesOfFileSystem(forPath: "/"),
+    UITextInputMode.activeInputModes,
+  ]
+}
+EOF
+  cat >"$dir/none.swift" <<'EOF'
+import Foundation
+
+func none() -> Date { Date() }
+EOF
+  xcrun --sdk iphoneos swiftc -target arm64-apple-ios15.0 -c -o "$dir/probe.o" "$dir/probe.swift"
+  xcrun --sdk iphoneos swiftc -target arm64-apple-ios15.0 -c -o "$dir/none.o" "$dir/none.swift"
+  local expected found
+  expected="$(printf '%s\n' NSPrivacyAccessedAPICategoryActiveKeyboards \
+    NSPrivacyAccessedAPICategoryDiskSpace NSPrivacyAccessedAPICategoryFileTimestamp \
+    NSPrivacyAccessedAPICategorySystemBootTime NSPrivacyAccessedAPICategoryUserDefaults | sort)"
+  found="$(categories "$dir/probe.o")"
+  if [[ "$found" != "$expected" ]]; then
+    printf 'The probe calls:\n%s\nfound:\n%s\n' "$expected" "$found" >&2
+    exit 1
+  fi
+  found="$(categories "$dir/none.o")"
+  if [[ -n "$found" ]]; then
+    printf 'An object that calls none, found:\n%s\n' "$found" >&2
+    exit 1
+  fi
+  echo "The scan finds the probe's categories, and none where there are none."
+}
+
+if [[ $# -eq 0 ]]; then
+  echo "usage: scripts/required-reason-apis <object>... | --self-test" >&2
+  exit 2
+fi
+if [[ "$1" == --self-test ]]; then
+  self_test
+else
+  categories "$@"
+fi

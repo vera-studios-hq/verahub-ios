@@ -9,7 +9,7 @@ let package = Package(
     .library(name: "VeraHubPreview", targets: ["VeraHubPreview"]),
   ],
   targets: [
-    .target(name: "VeraHub"),
+    .target(name: "VeraHub", resources: [.copy("PrivacyInfo.xcprivacy")]),
     .target(name: "VeraHubPreview", dependencies: ["VeraHub"]),
     .testTarget(name: "VeraHubTests", dependencies: ["VeraHub"]),
     .testTarget(name: "VeraHubPreviewTests", dependencies: ["VeraHubPreview"]),

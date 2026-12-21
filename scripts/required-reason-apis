@@ -6,9 +6,9 @@
 #   scripts/required-reason-apis <object>...
 #   scripts/required-reason-apis --self-test
 #
-# --self-test compiles a probe that calls one API of each category, and fails unless every
-# category is found in it, and none in an object that calls none. CI runs it before it compares
-# the SDK's object with the privacy manifest.
+# --self-test compiles, for iOS as CI's objects are, a probe that calls one API of each category,
+# and fails unless every category is found in it, and none in an object that calls none. CI runs
+# it before it compares the SDK's object with the privacy manifest.
 #
 # The lists follow Apple's "Describing use of required reason API"; a new category there is added
 # here and to the probe.
@@ -47,6 +47,9 @@ NSPrivacyAccessedAPICategoryDiskSpace _statfs
 NSPrivacyAccessedAPICategoryDiskSpace _statvfs
 NSPrivacyAccessedAPICategoryDiskSpace _fstatfs
 NSPrivacyAccessedAPICategoryDiskSpace _fstatvfs
+NSPrivacyAccessedAPICategoryDiskSpace _getattrlist
+NSPrivacyAccessedAPICategoryDiskSpace _fgetattrlist
+NSPrivacyAccessedAPICategoryDiskSpace _getattrlistat
 NSPrivacyAccessedAPICategoryActiveKeyboards activeInputModes
 NSPrivacyAccessedAPICategoryUserDefaults _OBJC_CLASS_$_NSUserDefaults
 EOF
@@ -75,6 +78,7 @@ self_test() {
   trap 'rm -rf "$dir"' EXIT
   cat >"$dir/probe.swift" <<'EOF'
 import Foundation
+import UIKit
 
 func probe(url: URL) throws -> [Any] {
   var info = stat()
@@ -84,6 +88,7 @@ func probe(url: URL) throws -> [Any] {
     ProcessInfo.processInfo.systemUptime,
     UserDefaults.standard.bool(forKey: "probe"),
     try FileManager.default.attributesOfFileSystem(forPath: "/"),
+    UITextInputMode.activeInputModes,
   ]
 }
 EOF
@@ -92,12 +97,12 @@ import Foundation
 
 func none() -> Date { Date() }
 EOF
-  xcrun swiftc -c -o "$dir/probe.o" "$dir/probe.swift"
-  xcrun swiftc -c -o "$dir/none.o" "$dir/none.swift"
+  xcrun --sdk iphoneos swiftc -target arm64-apple-ios15.0 -c -o "$dir/probe.o" "$dir/probe.swift"
+  xcrun --sdk iphoneos swiftc -target arm64-apple-ios15.0 -c -o "$dir/none.o" "$dir/none.swift"
   local expected found
-  expected="$(printf '%s\n' NSPrivacyAccessedAPICategoryDiskSpace \
-    NSPrivacyAccessedAPICategoryFileTimestamp NSPrivacyAccessedAPICategorySystemBootTime \
-    NSPrivacyAccessedAPICategoryUserDefaults | sort)"
+  expected="$(printf '%s\n' NSPrivacyAccessedAPICategoryActiveKeyboards \
+    NSPrivacyAccessedAPICategoryDiskSpace NSPrivacyAccessedAPICategoryFileTimestamp \
+    NSPrivacyAccessedAPICategorySystemBootTime NSPrivacyAccessedAPICategoryUserDefaults | sort)"
   found="$(categories "$dir/probe.o")"
   if [[ "$found" != "$expected" ]]; then
     printf 'The probe calls:\n%s\nfound:\n%s\n' "$expected" "$found" >&2

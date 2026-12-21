@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  The VeraHub SDK's privacy manifest. Tests/VeraHubTests/PrivacyManifestTests.swift checks it
-  against the code: what each data type is, and that it names exactly the required-reason APIs
-  the SDK calls (none).
+  The VeraHub SDK's privacy manifest. Tests/VeraHubTests/PrivacyManifestTests.swift pins its
+  declarations; the macOS CI job (scripts/required-reason-apis) checks that it declares exactly
+  the required-reason APIs the iOS build calls.
 -->
 <plist version="1.0">
 <dict>

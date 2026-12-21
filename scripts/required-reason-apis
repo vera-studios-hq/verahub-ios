@@ -75,7 +75,8 @@ categories() {
 self_test() {
   local dir
   dir="$(mktemp -d)"
-  trap 'rm -rf "$dir"' EXIT
+  # shellcheck disable=SC2064 # expanded now, as the local is gone when the script exits
+  trap "rm -rf '$dir'" EXIT
   cat >"$dir/probe.swift" <<'EOF'
 import Foundation
 import UIKit

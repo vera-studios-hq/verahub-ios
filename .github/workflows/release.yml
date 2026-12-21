@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     environment: release
     permissions:
       # Drafting and publishing the release; reading CI's run of the commit.

@@ -25,7 +25,7 @@ jobs:
   repository:
     name: Fixtures and scripts
     if: github.event_name != 'schedule'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/fixtures --check
@@ -34,7 +34,7 @@ jobs:
   linux:
     name: Swift ${{ matrix.swift }} on Linux
     if: github.event_name != 'schedule'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -70,7 +70,7 @@ jobs:
   addresses:
     # Also daily: the old address depends on GitHub's redirect, not on this repository.
     name: Swift Package Manager finds the package at both addresses
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container: docker.io/library/swift:6.4.2-noble@sha256:bca121f6eb59fd80340d1296887b2698ed8f3eb9eca7d80c181f8af769dc7ee0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,7 +78,7 @@ jobs:
 
   deployment:
     name: Swift against ${{ matrix.name }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     container: docker.io/library/swift:6.4.2-noble@sha256:bca121f6eb59fd80340d1296887b2698ed8f3eb9eca7d80c181f8af769dc7ee0
     strategy:
       fail-fast: false
@@ -113,7 +113,7 @@ jobs:
     name: required
     if: always()
     needs: [repository, linux, apple, addresses, deployment]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions: {}
     steps:
       - name: Every needed job succeeded or was skipped

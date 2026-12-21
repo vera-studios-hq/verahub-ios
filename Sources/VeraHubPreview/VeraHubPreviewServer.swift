@@ -49,10 +49,6 @@ public final class VeraHubPreviewServer: Sendable {
     /// ``VeraHub/CodeReportResult/alreadyReported(nextReportAt:)`` for 24 hours, with its
     /// ``VeraHub/CouponCode/codeReport`` showing when it can be reported again.
     case succeed
-    /// The codes say they can be reported, but every report is refused for a reason this SDK
-    /// version does not know: ``VeraHub/CodeReportResult/notAllowed``, as a later VeraHub
-    /// version could refuse a code after your screen loaded it.
-    case refused
     /// The user's codes cannot be reported, for a reason this SDK version does not know: their
     /// ``VeraHub/CouponCode/codeReport`` is not allowed and has no `nextReportAt`, also for a
     /// code a reveal gives. A report anyway answers ``VeraHub/CodeReportResult/notAllowed``.
@@ -62,6 +58,23 @@ public final class VeraHubPreviewServer: Sendable {
     /// ``VeraHub/CodeReportResult/expired``. A code a reveal gives is new, as on a deployment,
     /// which never gives an expired one.
     case expired
+    /// The codes say they can be reported, but a report is refused with this result, as when a
+    /// code expires, or VeraHub stops allowing its report, after your screen loaded it. An app
+    /// that disables or hides its report button for ``notAllowed`` and ``expired`` never sends a
+    /// report there; this case shows how it handles the result.
+    ///
+    /// ``Refusal/expired`` expires only the code reported: it then shows as expired, the others
+    /// stay current until they are reported. ``Refusal/notAllowed`` stores nothing and leaves the
+    /// code as it was.
+    case refusedAtReport(Refusal)
+
+    /// The result a report is refused with in ``refusedAtReport(_:)``.
+    public enum Refusal: Sendable, Hashable {
+      /// ``VeraHub/CodeReportResult/notAllowed``: a reason this SDK version does not know.
+      case notAllowed
+      /// ``VeraHub/CodeReportResult/expired``.
+      case expired
+    }
   }
 
   /// An offer view the client sent, as VeraHub would have received it.

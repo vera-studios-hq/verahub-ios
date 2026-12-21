@@ -150,17 +150,52 @@ import VeraHubPreview
   }
 
   @Test func aReportCanBeRefusedForAReasonTheSdkDoesNotKnow() async throws {
-    let client = VeraHubPreviewServer(benefitKinds: [.coupon], report: .refused, latency: 0).client
+    let server = VeraHubPreviewServer(
+      benefitKinds: [.coupon], report: .refusedAtReport(.notAllowed), latency: 0)
+    let client = server.client
     let held = try #require(try await client.couponCodes().loadNext().first)
     #expect(held.codeReport?.isAllowed == true)
     #expect(held.codeReport?.nextReportAt == nil)
+    let offer = try #require(try await client.offers().loadNext().first)
+    let fresh = try #require(try await client.reveal(offer.coupons[1]).couponCode)
+    #expect(fresh.codeReport?.isAllowed == true)
 
     #expect(try await client.reportCouponCode(held, comment: "Not valid.") == .notAllowed)
+    #expect(try await client.reportCouponCode(fresh) == .notAllowed)
 
     // Nothing was stored, so the code still says it can be reported.
     let after = try await client.couponCode(couponCodeId: held.id)
     #expect(after.codeReport?.isAllowed == true)
     #expect(try await client.reportCouponCode(held) == .notAllowed)
+  }
+
+  @Test func aReportCanFindTheCodeExpiredSinceTheScreenLoadedIt() async throws {
+    let clock = RunawayClock()
+    let client = VeraHubPreviewServer(
+      benefitKinds: [.coupon], userId: "preview-user",
+      consent: Consent(analytics: false, personalisation: false), reveal: .succeed,
+      report: .refusedAtReport(.expired), latency: 0, clock: clock
+    ).client
+    let held = try #require(try await client.couponCodes().loadNext().first)
+    #expect(!held.isExpired)
+    #expect(held.codeReport?.isAllowed == true)
+    let offer = try #require(try await client.offers().loadNext().first)
+    let fresh = try #require(try await client.reveal(offer.coupons[1]).couponCode)
+    #expect(!fresh.isExpired)
+
+    #expect(try await client.reportCouponCode(held) == .expired)
+
+    // The reported code now shows as expired; the other stays current until it is reported.
+    let after = try await client.couponCode(couponCodeId: held.id)
+    #expect(after.isExpired)
+    #expect(try #require(after.expiresAt) <= clock.now())
+    #expect(after.codeReport?.isAllowed == false)
+    #expect(after.codeReport?.nextReportAt == nil)
+    #expect(try await client.couponCode(couponCodeId: fresh.id).isExpired == false)
+    #expect(try await client.reportCouponCode(held) == .expired)
+    #expect(try await client.reportCouponCode(fresh) == .expired)
+    // As on a deployment, the held code answers a reveal of its coupon, expired or not.
+    #expect(try await client.reveal(offer.coupons[0]) == .revealed(after, created: false))
   }
 
   @Test func codesCanBeShownAsNotAllowedToReport() async throws {

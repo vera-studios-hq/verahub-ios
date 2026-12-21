@@ -42,7 +42,7 @@ final class PreviewTransport: Transport, @unchecked Sendable {
       couponCode["coupon"] = coupon
       if couponCode["expiresAt"] != nil { couponCode["expiresAt"] = later }
       switch report {
-      case .succeed, .refused: return couponCode
+      case .succeed, .refusedAtReport: return couponCode
       case .notAllowed:
         couponCode["codeReport"] = Self.notAllowed
         return couponCode
@@ -234,8 +234,15 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     if couponCodes[index]["expired"] as? Bool == true {
       return Self.problem("coupon-code-expired")
     }
+    switch report {
+    case .succeed, .expired: break
     // A refusal this SDK version does not know, as a later API version could answer.
-    if report == .refused || report == .notAllowed { return (409, Self.unknownConflict) }
+    case .notAllowed, .refusedAtReport(.notAllowed): return (409, Self.unknownConflict)
+    // The code expired after the screen loaded it, so it now shows as expired.
+    case .refusedAtReport(.expired):
+      couponCodes[index] = Self.expired(couponCodes[index], at: clock())
+      return Self.problem("coupon-code-expired")
+    }
     let now = clock()
     if let blocked = (couponCodes[index]["codeReport"] as? Object)?["nextReportAt"] as? String,
       let until = Self.date(blocked), until > now

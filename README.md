@@ -95,11 +95,16 @@ hours, with the code's `codeReport` showing it; a comment VeraHub would refuse t
 To see your other states, pass options: `reveal: .unavailable(.soldOut)` answers every reveal of
 a coupon the user holds no code of as unavailable, `reveal: .rateLimited(retryAfter: 30)` refuses
 every reveal as too many in a short time ([Errors](#errors)), and `latency` sets the seconds each
-answer takes. For reports, `report: .notAllowed` shows the user's codes as ones that cannot be
-reported (`codeReport?.isAllowed` is `false`, with no `nextReportAt`) and a report anyway answers
-`.notAllowed`; `report: .expired` shows the codes the user holds at the start expired, and a
-report answers `.expired`; and `report: .refused` keeps the codes reportable but refuses every
-report as `.notAllowed`. `sentViews` lists the offer views the client has sent.
+answer takes. `sentViews` lists the offer views the client has sent.
+
+For reports, two options show a state your report button reads before any report:
+`report: .notAllowed` shows the user's codes as ones that cannot be reported
+(`codeReport?.isAllowed` is `false`, with no `nextReportAt`), and `report: .expired` shows the
+codes the user holds at the start expired; a report of one answers `.notAllowed` or `.expired`,
+and a code revealed afterwards is current. A button you disable or hide for these never sends that
+report, so `report: .refusedAtReport(.notAllowed)` and `.refusedAtReport(.expired)` keep the codes
+reportable and answer a report with that result instead, as when VeraHub refuses a code after your
+screen loaded it; after `.expired`, the reported code shows as expired.
 
 ## Create the client for a signed-in user
 

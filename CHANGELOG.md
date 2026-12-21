@@ -7,11 +7,12 @@ version has the same features.
 
 ## Unreleased
 
-- The preview shows the states of a code report that the sample's codes did not reach:
+- The preview can show a code that cannot be reported, an expired code, and a refused report:
   `VeraHubPreviewServer(benefitKinds:report:)` takes a `CodeReportBehaviour`. `.notAllowed` shows
   the user's codes as ones that cannot be reported, `.expired` shows the codes the user holds at
-  the start expired, and `.refused` refuses every report of a reportable code as `.notAllowed`.
-  Without the option, the preview answers as before.
+  the start expired, and `.refusedAtReport(.notAllowed)` or `.refusedAtReport(.expired)` keeps the
+  codes reportable and answers a report with that result. Without the option, the preview answers
+  as before.
 - The `VeraHub` module ships a privacy manifest (`PrivacyInfo.xcprivacy`), which Xcode adds to
   your app's privacy report: no tracking, no required-reason API, and the data the SDK sends to
   VeraHub, the user's consent choices included. The README's Privacy section lists what your

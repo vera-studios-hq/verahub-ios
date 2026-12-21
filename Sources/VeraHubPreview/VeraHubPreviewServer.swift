@@ -42,6 +42,41 @@ public final class VeraHubPreviewServer: Sendable {
     case rateLimited(retryAfter: TimeInterval)
   }
 
+  /// What the user's coupon codes say about reporting them, and what a report answers, in the
+  /// preview.
+  public enum CodeReportBehaviour: Sendable, Hashable {
+    /// As on a deployment: a code can be reported once, then answers
+    /// ``VeraHub/CodeReportResult/alreadyReported(nextReportAt:)`` for 24 hours, with its
+    /// ``VeraHub/CouponCode/codeReport`` showing when it can be reported again.
+    case succeed
+    /// The user's codes cannot be reported, for a reason this SDK version does not know: their
+    /// ``VeraHub/CouponCode/codeReport`` is not allowed and has no `nextReportAt`, also for a
+    /// code a reveal gives. A report anyway answers ``VeraHub/CodeReportResult/notAllowed``.
+    case notAllowed
+    /// The codes the user holds when the preview starts have expired:
+    /// ``VeraHub/CouponCode/isExpired`` is `true`, and a report answers
+    /// ``VeraHub/CodeReportResult/expired``. A code a reveal gives is new, as on a deployment,
+    /// which never gives an expired one.
+    case expired
+    /// The codes say they can be reported, but a report is refused with this result, as when a
+    /// code expires, or VeraHub stops allowing its report, after your screen loaded it. An app
+    /// that disables or hides its report button for ``notAllowed`` and ``expired`` never sends a
+    /// report there; this case shows how it handles the result.
+    ///
+    /// ``Refusal/expired`` expires only the code reported: it then shows as expired, the others
+    /// stay current until they are reported. ``Refusal/notAllowed`` stores nothing and leaves the
+    /// code as it was.
+    case refusedAtReport(Refusal)
+
+    /// The result a report is refused with in ``refusedAtReport(_:)``.
+    public enum Refusal: Sendable, Hashable {
+      /// ``VeraHub/CodeReportResult/notAllowed``: a reason this SDK version does not know.
+      case notAllowed
+      /// ``VeraHub/CodeReportResult/expired``.
+      case expired
+    }
+  }
+
   /// An offer view the client sent, as VeraHub would have received it.
   public struct SentView: Sendable, Hashable {
     public let offerId: String
@@ -60,24 +95,28 @@ public final class VeraHubPreviewServer: Sendable {
   ///   - userId: The end user the client acts for.
   ///   - consent: The consent the user has given.
   ///   - reveal: What a reveal answers.
+  ///   - report: What the user's codes say about reporting them, and what a report answers.
   ///   - latency: Seconds each answer takes, to show your loading states.
   public convenience init(
     benefitKinds: Set<BenefitKind>,
     userId: String = "preview-user",
     consent: Consent = Consent(analytics: true, personalisation: true),
     reveal: RevealBehaviour = .succeed,
+    report: CodeReportBehaviour = .succeed,
     latency: Double = 0.3
   ) {
     self.init(
       benefitKinds: benefitKinds, userId: userId, consent: consent, reveal: reveal,
-      latency: latency, clock: nil)
+      report: report, latency: latency, clock: nil)
   }
 
   package init(
     benefitKinds: Set<BenefitKind>, userId: String, consent: Consent, reveal: RevealBehaviour,
-    latency: Double, clock: (any SDKClock)?
+    report: CodeReportBehaviour, latency: Double, clock: (any SDKClock)?
   ) {
-    let transport = PreviewTransport(reveal: reveal, latency: latency) { clock?.now() ?? Date() }
+    let transport = PreviewTransport(reveal: reveal, report: report, latency: latency) {
+      clock?.now() ?? Date()
+    }
     self.transport = transport
     client = VeraHubClient(
       userId: userId, benefitKinds: benefitKinds, consent: consent,

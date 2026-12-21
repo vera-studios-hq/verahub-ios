@@ -11,6 +11,7 @@ final class PreviewTransport: Transport, @unchecked Sendable {
   typealias Object = [String: Any]
 
   private let reveal: VeraHubPreviewServer.RevealBehaviour
+  private let report: VeraHubPreviewServer.CodeReportBehaviour
   private let latency: Double
   private let lock = NSLock()
   /// The user's coupon codes, newest first, as the coupon-code list carries them.
@@ -18,10 +19,12 @@ final class PreviewTransport: Transport, @unchecked Sendable {
   private var views: [VeraHubPreviewServer.SentView] = []
 
   init(
-    reveal: VeraHubPreviewServer.RevealBehaviour, latency: Double,
+    reveal: VeraHubPreviewServer.RevealBehaviour,
+    report: VeraHubPreviewServer.CodeReportBehaviour, latency: Double,
     clock: @escaping @Sendable () -> Date
   ) {
     self.reveal = reveal
+    self.report = report
     self.latency = latency
     self.clock = clock
     let now = clock()
@@ -38,7 +41,13 @@ final class PreviewTransport: Transport, @unchecked Sendable {
       if coupon["nextRevealAt"] != nil { coupon["nextRevealAt"] = nextRevealAt }
       couponCode["coupon"] = coupon
       if couponCode["expiresAt"] != nil { couponCode["expiresAt"] = later }
-      return couponCode
+      switch report {
+      case .succeed, .refusedAtReport: return couponCode
+      case .notAllowed:
+        couponCode["codeReport"] = Self.notAllowed
+        return couponCode
+      case .expired: return Self.expired(couponCode, at: now)
+      }
     }
   }
 
@@ -211,6 +220,7 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     source.removeValue(forKey: "nextRevealAt")
     couponCode["coupon"] = source
     couponCode["offer"] = ["id": offer["id"]!, "listed": true, "brand": offer["brand"]!]
+    if report == .notAllowed { couponCode["codeReport"] = Self.notAllowed }
     couponCodes.insert(couponCode, at: 0)
     return (201, couponCode)
   }
@@ -224,6 +234,15 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     if couponCodes[index]["expired"] as? Bool == true {
       return Self.problem("coupon-code-expired")
     }
+    switch report {
+    case .succeed, .expired: break
+    // A refusal this SDK version does not know, as a later API version could answer.
+    case .notAllowed, .refusedAtReport(.notAllowed): return (409, Self.unknownConflict)
+    // The code expired after the screen loaded it, so it now shows as expired.
+    case .refusedAtReport(.expired):
+      couponCodes[index] = Self.expired(couponCodes[index], at: clock())
+      return Self.problem("coupon-code-expired")
+    }
     let now = clock()
     if let blocked = (couponCodes[index]["codeReport"] as? Object)?["nextReportAt"] as? String,
       let until = Self.date(blocked), until > now
@@ -234,15 +253,15 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     }
     let nextReportAt = Self.format.format(now.addingTimeInterval(24 * 3600))
     couponCodes[index]["codeReport"] = ["allowed": false, "nextReportAt": nextReportAt]
-    var report: Object = [
+    var stored: Object = [
       "id": UUID().uuidString.lowercased(), "couponCodeId": id,
       "createdAt": Self.format.format(now), "nextReportAt": nextReportAt,
     ]
     // Stored trimmed, and an empty or blank comment as none.
     if let comment = comment?.trimmingCharacters(in: .whitespacesAndNewlines), !comment.isEmpty {
-      report["comment"] = comment
+      stored["comment"] = comment
     }
-    return (201, report)
+    return (201, stored)
   }
 
   /// Turns each coupon code whose report window has passed reportable again, as a deployment
@@ -255,6 +274,18 @@ final class PreviewTransport: Transport, @unchecked Sendable {
       else { continue }
       couponCodes[index]["codeReport"] = ["allowed": true]
     }
+  }
+
+  /// A coupon code's `codeReport` when it cannot be reported, with no time to try again.
+  private static var notAllowed: Object { ["allowed": false] }
+
+  /// `couponCode` expired at `date`, as a deployment shows an expired code: it cannot be reported.
+  private static func expired(_ couponCode: Object, at date: Date) -> Object {
+    var couponCode = couponCode
+    couponCode["expiresAt"] = format.format(date)
+    couponCode["expired"] = true
+    couponCode["codeReport"] = notAllowed
+    return couponCode
   }
 
   private static func isValidComment(_ comment: String) -> Bool {
@@ -287,7 +318,7 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     return coupon
   }
 
-  /// A refusal of a reveal with a code no SDK version knows yet.
+  /// A refusal of a reveal or a report with a code no SDK version knows yet.
   private static var unknownConflict: Object {
     [
       "type": "/problems/preview-conflict", "code": "preview-conflict", "title": "Conflict",

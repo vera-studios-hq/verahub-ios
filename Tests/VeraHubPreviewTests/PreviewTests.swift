@@ -133,7 +133,8 @@ import VeraHubPreview
     let clock = RunawayClock()
     let client = VeraHubPreviewServer(
       benefitKinds: [.coupon], userId: "preview-user",
-      consent: Consent(analytics: false, personalisation: false), reveal: .succeed, latency: 0,
+      consent: Consent(analytics: false, personalisation: false), reveal: .succeed,
+      report: .succeed, latency: 0,
       clock: clock
     ).client
     let held = try #require(try await client.couponCodes().loadNext().first)
@@ -146,6 +147,95 @@ import VeraHubPreview
     #expect(after.codeReport?.nextReportAt == nil)
     let second = try #require(try await client.reportCouponCode(held).report)
     #expect(second.nextReportAt > first.nextReportAt)
+  }
+
+  @Test func aReportCanBeRefusedForAReasonTheSdkDoesNotKnow() async throws {
+    let server = VeraHubPreviewServer(
+      benefitKinds: [.coupon], report: .refusedAtReport(.notAllowed), latency: 0)
+    let client = server.client
+    let held = try #require(try await client.couponCodes().loadNext().first)
+    #expect(held.codeReport?.isAllowed == true)
+    #expect(held.codeReport?.nextReportAt == nil)
+    let offer = try #require(try await client.offers().loadNext().first)
+    let fresh = try #require(try await client.reveal(offer.coupons[1]).couponCode)
+    #expect(fresh.codeReport?.isAllowed == true)
+
+    #expect(try await client.reportCouponCode(held, comment: "Not valid.") == .notAllowed)
+    #expect(try await client.reportCouponCode(fresh) == .notAllowed)
+
+    // Nothing was stored, so the code still says it can be reported.
+    let after = try await client.couponCode(couponCodeId: held.id)
+    #expect(after.codeReport?.isAllowed == true)
+    #expect(try await client.reportCouponCode(held) == .notAllowed)
+  }
+
+  @Test func aReportCanFindTheCodeExpiredSinceTheScreenLoadedIt() async throws {
+    let clock = RunawayClock()
+    let client = VeraHubPreviewServer(
+      benefitKinds: [.coupon], userId: "preview-user",
+      consent: Consent(analytics: false, personalisation: false), reveal: .succeed,
+      report: .refusedAtReport(.expired), latency: 0, clock: clock
+    ).client
+    let held = try #require(try await client.couponCodes().loadNext().first)
+    #expect(!held.isExpired)
+    #expect(held.codeReport?.isAllowed == true)
+    let offer = try #require(try await client.offers().loadNext().first)
+    let fresh = try #require(try await client.reveal(offer.coupons[1]).couponCode)
+    #expect(!fresh.isExpired)
+
+    #expect(try await client.reportCouponCode(held) == .expired)
+
+    // The reported code now shows as expired; the other stays current until it is reported.
+    let after = try await client.couponCode(couponCodeId: held.id)
+    #expect(after.isExpired)
+    #expect(try #require(after.expiresAt) <= clock.now())
+    #expect(after.codeReport?.isAllowed == false)
+    #expect(after.codeReport?.nextReportAt == nil)
+    #expect(try await client.couponCode(couponCodeId: fresh.id).isExpired == false)
+    #expect(try await client.reportCouponCode(held) == .expired)
+    #expect(try await client.reportCouponCode(fresh) == .expired)
+    // As on a deployment, the held code answers a reveal of its coupon, expired or not.
+    #expect(try await client.reveal(offer.coupons[0]) == .revealed(after, created: false))
+  }
+
+  @Test func codesCanBeShownAsNotAllowedToReport() async throws {
+    let client = VeraHubPreviewServer(benefitKinds: [.coupon], report: .notAllowed, latency: 0)
+      .client
+    let held = try #require(try await client.couponCodes().loadNext().first)
+    #expect(held.codeReport?.isAllowed == false)
+    #expect(held.codeReport?.nextReportAt == nil)
+    #expect(!held.isExpired)
+    let offer = try #require(try await client.offers().loadNext().first)
+    let fresh = try #require(try await client.reveal(offer.coupons[1]).couponCode)
+    #expect(fresh.codeReport?.isAllowed == false)
+    #expect(fresh.codeReport?.nextReportAt == nil)
+
+    #expect(try await client.reportCouponCode(held) == .notAllowed)
+    #expect(try await client.reportCouponCode(fresh) == .notAllowed)
+  }
+
+  @Test func codesCanBeShownExpired() async throws {
+    let clock = RunawayClock()
+    let client = VeraHubPreviewServer(
+      benefitKinds: [.coupon], userId: "preview-user",
+      consent: Consent(analytics: false, personalisation: false), reveal: .succeed,
+      report: .expired, latency: 0, clock: clock
+    ).client
+    let held = try #require(try await client.couponCodes().loadNext().first)
+    #expect(held.isExpired)
+    #expect(try #require(held.expiresAt) <= clock.now())
+    #expect(held.codeReport?.isAllowed == false)
+    #expect(held.codeReport?.nextReportAt == nil)
+    let offer = try #require(try await client.offers().loadNext().first)
+    // A deployment never gives an expired code, so a new one is current and can be reported.
+    let fresh = try #require(try await client.reveal(offer.coupons[1]).couponCode)
+    #expect(!fresh.isExpired)
+    #expect(fresh.codeReport?.isAllowed == true)
+
+    #expect(try await client.reportCouponCode(held) == .expired)
+    #expect(try await client.reportCouponCode(fresh).report != nil)
+    // As on a deployment, a held code answers a reveal of its coupon, expired or not.
+    #expect(try await client.reveal(offer.coupons[0]) == .revealed(held, created: false))
   }
 
   @Test func anUnknownCouponOrCouponCodeIsNotFound() async throws {
@@ -201,7 +291,8 @@ import VeraHubPreview
       offset: Date(timeIntervalSince1970: 1_831_629_600).timeIntervalSinceNow)
     let client = VeraHubPreviewServer(
       benefitKinds: [.coupon], userId: "preview-user",
-      consent: Consent(analytics: false, personalisation: false), reveal: .succeed, latency: 0,
+      consent: Consent(analytics: false, personalisation: false), reveal: .succeed,
+      report: .succeed, latency: 0,
       clock: clock
     ).client
     let now = clock.now()
@@ -237,7 +328,7 @@ import VeraHubPreview
     let client = VeraHubPreviewServer(
       benefitKinds: [.coupon], userId: "preview-user",
       consent: Consent(analytics: true, personalisation: true),
-      reveal: .rateLimited(retryAfter: 2.5), latency: 0, clock: clock
+      reveal: .rateLimited(retryAfter: 2.5), report: .succeed, latency: 0, clock: clock
     ).client
     let offer = try #require(try await client.offers().loadNext().first)
     do {
@@ -259,7 +350,8 @@ import VeraHubPreview
     let client = VeraHubPreviewServer(
       benefitKinds: [.coupon], userId: "preview-user",
       consent: Consent(analytics: true, personalisation: true),
-      reveal: .rateLimited(retryAfter: retryAfter), latency: 0, clock: RunawayClock()
+      reveal: .rateLimited(retryAfter: retryAfter), report: .succeed, latency: 0,
+      clock: RunawayClock()
     ).client
     let offer = try #require(try await client.offers().loadNext().first)
     do {
@@ -285,7 +377,7 @@ import VeraHubPreview
     let preview = VeraHubPreviewServer(
       benefitKinds: [.coupon], userId: "preview-user",
       consent: Consent(analytics: true, personalisation: false),
-      reveal: .succeed, latency: 0, clock: RunawayClock())
+      reveal: .succeed, report: .succeed, latency: 0, clock: RunawayClock())
     let offer = try #require(try await preview.client.offers().loadNext().first)
     preview.client.offerBecameVisible(offer)
     for _ in 0..<500 where preview.sentViews.isEmpty {

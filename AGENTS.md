@@ -157,11 +157,11 @@ a change of behaviour it describes, lands in all three.
   with no administrator bypass, and accepts runs on `main` only, so a branch with its own copy of
   the workflow cannot release. Only the Release workflow runs in it, and releases only a commit
   whose CI run from its push to `main` passed.
-- Tags: only the GitHub App `verahub-sdk-release` (installed on this repository and
-  `verahub-android`, with contents write; each repository's `release` environment holds a key of
-  its own) may create one; it gets its token just before it tags. No one may move or delete a
-  tag. Releases are immutable: a published release's tag and assets never change, and a version
-  once released is never released again, also after deleting it.
+- Tags: only the GitHub App `verahub-sdk-release` (installed on this repository, `verahub-android`,
+  and `verahub-js`, with contents write; each repository's `release` environment holds a key of its
+  own) may create one; it gets its token just before it tags. No one may move or delete a tag.
+  Releases are immutable: a published release's tag and assets never change, and a version once
+  released is never released again, also after deleting it.
 - A run drafts the release, tags, then publishes the draft. A run that failed before the tag
   leaves a draft to delete; one that failed after it leaves a tag that stays and a draft the
   operator publishes (`gh release edit <tag> --draft=false --verify-tag`).

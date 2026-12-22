@@ -19,7 +19,7 @@ public struct VeraHubEnvironment: Sendable, Hashable {
 }
 
 /// How much the SDK logs to the system log, under the subsystem `io.verahub.sdk`. Logs never
-/// contain a token or a code.
+/// contain a token, a code, a report's comment, or the `userId`.
 public enum VeraHubLogLevel: Sendable, Hashable {
   case off
   /// Failed requests and dropped views.

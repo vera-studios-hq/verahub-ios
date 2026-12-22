@@ -297,8 +297,9 @@ the kind is `rateLimited` and the wait can be up to a minute, so tell the user w
 again.
 
 To see what the SDK does, pass `logLevel: .info` (or `.debug`) and filter the console for the
-subsystem `io.verahub.sdk`. Logs never contain a token or a code; they name each request by its
-path, offer and coupon code ids included, so keep logging off in the app you release.
+subsystem `io.verahub.sdk`. Logs never contain a token, a code, a report's comment, or the `userId`;
+they name each request by its path, offer and coupon code ids included, so keep logging off in the
+app you release.
 
 ## Privacy
 

@@ -14,8 +14,8 @@ import Testing
   }
 
   @Test func anIdsLengthIsCountedInCodePoints() async throws {
-    // Each is one grapheme: a letter with combining marks. The spec's `maxLength` counts code points.
-    let longest = "o" + String(repeating: "\u{301}", count: 63)
+    // One grapheme, and 65 UTF-16 units: the spec's `maxLength` counts code points.
+    let longest = "😀" + String(repeating: "\u{301}", count: 63)
     let tooLong = longest + "\u{301}"
     let api = FakeAPI()
     api.on("GET", "/v1/me/offers/\(longest)", .ok("responses/getOffer.200"))
@@ -28,7 +28,7 @@ import Testing
     // The message quotes the id's first 64 code points only.
     #expect(error?.message.unicodeScalars.filter { $0 == "\u{301}" }.count == 63)
     let paths = api.received.map(\.rawPath).filter { $0 != "/v1/me/consent" }
-    #expect(paths == ["/v1/me/offers/o" + String(repeating: "%CC%81", count: 63)])
+    #expect(paths == ["/v1/me/offers/%F0%9F%98%80" + String(repeating: "%CC%81", count: 63)])
   }
 
   @Test func anIdIsOnePathSegment() async throws {

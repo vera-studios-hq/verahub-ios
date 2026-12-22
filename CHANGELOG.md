@@ -17,6 +17,11 @@ version has the same features.
   your app's privacy report: no tracking, no required-reason API, and the data the SDK sends to
   VeraHub, the user's consent choices included. The README's Privacy section lists what your
   app's privacy label declares because of it.
+- When your token callback fails during one of the client's own sends, the log names the type of its
+  error only, no longer its text, which could hold the `userId` or a token. Your own calls still
+  throw it unchanged.
+- The message of `offerNotFound`, `couponNotFound`, and `couponCodeNotFound` for an id no offer,
+  coupon, or coupon code can have quotes at most the id's first 64 Unicode scalars.
 
 ## 0.3.1
 

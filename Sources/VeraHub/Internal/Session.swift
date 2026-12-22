@@ -329,14 +329,15 @@ final class Session: Sendable {
 
   static func backoff(_ attempt: Int) -> Double { attempt == 1 ? 0.5 : 1.5 }
 
-  /// An id as a request names it: 1 to 64 characters and, in a path, not `.` or `..`, so an id
+  /// An id as a request names it: 1 to 64 code points and, in a path, not `.` or `..`, so an id
   /// from a deep link reaches no other route. Any other is one VeraHub does not have, thrown as
   /// `kind`.
   static func checkedId(_ id: String, _ kind: VeraHubError.Kind, inPath: Bool = true) throws
     -> String
   {
     guard (1...64).contains(id.unicodeScalars.count), !inPath || (id != "." && id != "..") else {
-      throw VeraHubError(kind, "No \(kind.thing) has the id \"\(id.prefix(64))\".")
+      let shown = String(id.unicodeScalars.prefix(64))
+      throw VeraHubError(kind, "No \(kind.thing) has the id \"\(shown)\".")
     }
     return id
   }

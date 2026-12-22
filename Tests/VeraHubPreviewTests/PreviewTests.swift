@@ -17,13 +17,68 @@ import VeraHubPreview
   @Test func showsTheSampleOffersAndCategoriesWithoutABackend() async throws {
     let client = VeraHubPreviewServer(benefitKinds: [.coupon], latency: 0).client
     let offers = try await client.offers().loadNext()
-    #expect(offers.map(\.brand.name) == ["Alpenwerk"])
-    #expect(try await client.offers(category: "pets").loadNext().isEmpty)
-    #expect(try await client.offers(category: "fashion").loadNext().count == 1)
-    #expect(try await client.categories().first?.key == "fashion")
+    #expect(
+      offers.map(\.brand.name) == ["Alpenwerk", "Kaffeestube Nord", "Grünhof", "Fadenlauf"])
+    let categories = try await client.categories()
+    #expect(categories.first?.key == "fashion")
+    for category in categories {
+      let filtered = try await client.offers(category: category.key).loadNext()
+      let expected = offers.filter { $0.categories.contains { $0.key == category.key } }
+      #expect(filtered.map(\.id) == expected.map(\.id))
+      #expect(filtered.count == category.offerCount)
+    }
     let detail = try await client.offerDetail(for: offers[0])
     #expect(detail.offer.coupons.count == 2)
     #expect(detail.couponCodes.count == 1)
+  }
+
+  @Test func everySampleOfferOpensAndEverySampleCouponReveals() async throws {
+    let client = VeraHubPreviewServer(benefitKinds: [.coupon], latency: 0).client
+    for offer in try await client.offers().loadNext() {
+      let detail = try await client.offerDetail(for: offer)
+      #expect(detail.offer == offer)
+      for coupon in offer.coupons {
+        let couponCode = try #require(try await client.reveal(coupon).couponCode)
+        #expect(couponCode.coupon.id == coupon.id)
+        #expect(couponCode.offer.id == offer.id)
+        #expect(try await client.offerDetail(for: offer).couponCodes.contains(couponCode))
+      }
+    }
+  }
+
+  @Test func theSampleOffersArePaged() async throws {
+    let list = VeraHubPreviewServer(benefitKinds: [.coupon], latency: 0).client.offers(pageSize: 3)
+    #expect(try await list.loadNext().count == 3)
+    #expect(await list.isComplete == false)
+    #expect(try await list.loadNext().count == 1)
+    #expect(await list.isComplete)
+  }
+
+  @Test func aNewCodeCanHaveAWaitingPeriod() async throws {
+    let client = VeraHubPreviewServer(benefitKinds: [.coupon], latency: 0).client
+    let offer = try await client.offers().loadNext()[1]
+    #expect(offer.coupons[0].nextRevealAt == nil)
+
+    let first = try await client.reveal(offer.coupons[0])
+    guard case .revealed(let couponCode, created: true) = first else {
+      Issue.record("expected a new code, got \(first)")
+      return
+    }
+    let nextRevealAt = try #require(couponCode.coupon.nextRevealAt)
+    #expect(nextRevealAt > Date())
+    #expect(try await client.offerDetail(for: offer).offer.coupons[0].nextRevealAt == nextRevealAt)
+    #expect(try await client.reveal(offer.coupons[0]) == .revealed(couponCode, created: false))
+  }
+
+  @Test func theSampleHasAnExpiredCodeWhichItsCouponStillAnswers() async throws {
+    let client = VeraHubPreviewServer(benefitKinds: [.coupon], latency: 0).client
+    let expired = try await client.couponCodes().loadNext()[1]
+    #expect(expired.isExpired)
+    #expect(try #require(expired.expiresAt) < Date())
+    #expect(expired.codeReport?.isAllowed == false)
+    #expect(
+      try await client.reveal(couponId: expired.coupon.id) == .revealed(expired, created: false))
+    #expect(try await client.reportCouponCode(expired) == .expired)
   }
 
   @Test func theSampleListsArePagedByTheChosenPageSize() async throws {
@@ -35,19 +90,22 @@ import VeraHubPreview
     let first = try await couponCodes.loadNext()
     #expect(await couponCodes.isComplete == false)
     let second = try await couponCodes.loadNext()
+    #expect(await couponCodes.isComplete == false)
+    let third = try await couponCodes.loadNext()
 
     #expect(first.count == 1)
     #expect(second.count == 1)
+    #expect(third.count == 1)
     #expect(await couponCodes.isComplete)
     #expect(first[0].coupon.id == offer.coupons[1].id)
     #expect(second[0].coupon.id == offer.coupons[0].id)
-    #expect(try await client.couponCodes().loadNext().count == 2)
+    #expect(try await client.couponCodes().loadNext().count == 3)
   }
 
   @Test func codesAreVisiblyFake() async throws {
     let client = VeraHubPreviewServer(benefitKinds: [.coupon], latency: 0).client
     let couponCodes = try await client.couponCodes().loadNext()
-    #expect(couponCodes.count == 1)
+    #expect(couponCodes.count == 2)
     #expect(couponCodes.allSatisfy { $0.code.hasPrefix("PREVIEW-") })
   }
 
@@ -85,7 +143,7 @@ import VeraHubPreview
 
     let result = try await client.reveal(offer.coupons[0])
     #expect(result == .revealed(held, created: false))
-    #expect(try await client.couponCodes().loadNext().count == 1)
+    #expect(try await client.couponCodes().loadNext().count == 2)
   }
 
   @Test func aCodeCanBeReportedOnceADayAsOnADeployment() async throws {
@@ -320,7 +378,7 @@ import VeraHubPreview
       #expect(error.problemCode == "rate-limited")
       #expect(error.retryAfter == 42)
     }
-    #expect(try await client.couponCodes().loadNext().count == 1)
+    #expect(try await client.couponCodes().loadNext().count == 2)
   }
 
   @Test func aShortRateLimitIsWaitedOutBeforeTheRevealThrows() async throws {

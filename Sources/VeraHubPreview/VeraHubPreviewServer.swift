@@ -58,10 +58,10 @@ public final class VeraHubPreviewServer: Sendable {
     /// ``VeraHub/CodeReportResult/expired``. A code a reveal gives is new, as on a deployment,
     /// which never gives an expired one.
     case expired
-    /// The codes say they can be reported, but a report is refused with this result, as when a
-    /// code expires, or VeraHub stops allowing its report, after your screen loaded it. An app
-    /// that disables or hides its report button for ``notAllowed`` and ``expired`` never sends a
-    /// report there; this case shows how it handles the result.
+    /// The codes that have not expired say they can be reported, but a report is refused with
+    /// this result, as when a code expires, or VeraHub stops allowing its report, after your
+    /// screen loaded it. An app that disables or hides its report button for ``notAllowed`` and
+    /// ``expired`` never sends a report there; this case shows how it handles the result.
     ///
     /// ``Refusal/expired`` expires only the code reported: it then shows as expired, the others
     /// stay current until they are reported. ``Refusal/notAllowed`` stores nothing and leaves the

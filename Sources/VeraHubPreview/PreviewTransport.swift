@@ -31,16 +31,19 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     // A waiting period ends a month after the preview started, so it is always ahead, as a
     // deployment shows it only while the user waits.
     let nextRevealAt = now.addingTimeInterval(30 * 24 * 3600).formatted(Self.format)
+    self.nextRevealAt = nextRevealAt
     // A sample coupon ends and a sample code expires a year after the preview started, so the
-    // sample never shows an ended coupon or an expired code that says it is not expired.
+    // sample never shows an ended coupon or an expired code that says it is not expired. The
+    // sample's expired code stays as it is.
     let later = now.addingTimeInterval(365 * 24 * 3600).formatted(Self.format)
     self.later = later
     couponCodes = (Self.fixture("responses/listCouponCodes.200")["items"] as! [Object]).map {
       var couponCode = Self.withPreviewCode($0)
-      var coupon = Self.ending(couponCode["coupon"] as! Object, at: later)
-      if coupon["nextRevealAt"] != nil { coupon["nextRevealAt"] = nextRevealAt }
-      couponCode["coupon"] = coupon
-      if couponCode["expiresAt"] != nil { couponCode["expiresAt"] = later }
+      couponCode["coupon"] = Self.current(
+        couponCode["coupon"] as! Object, endsAt: later, nextRevealAt: nextRevealAt)
+      if couponCode["expiresAt"] != nil, couponCode["expired"] as? Bool != true {
+        couponCode["expiresAt"] = later
+      }
       switch report {
       case .succeed, .refusedAtReport: return couponCode
       case .notAllowed:
@@ -53,6 +56,8 @@ final class PreviewTransport: Transport, @unchecked Sendable {
 
   /// When the sample's coupons end and its codes expire.
   private let later: String
+  /// When a coupon with a waiting period gives a new code.
+  private let nextRevealAt: String
   /// The client's time, which reports and their 24-hour window go by.
   private let clock: @Sendable () -> Date
 
@@ -100,7 +105,7 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     switch route {
     case "GET offers":
       var list = Self.fixture("responses/listOffers.200")
-      var items = (list["items"] as! [Object]).map(offerNow)
+      var items = Self.sampleOffers.map(offerNow)
       if let category = query.first(where: { $0.name == "category" })?.value {
         items = items.filter { offer in
           (offer["categories"] as! [Object]).contains { $0["key"] as? String == category }
@@ -117,8 +122,10 @@ final class PreviewTransport: Transport, @unchecked Sendable {
       return (200, list)
 
     case "GET offers/*":
-      var detail = offerNow(Self.fixture("responses/getOffer.200"))
-      guard detail["id"] as? String == id else { return Self.problem("offer-not-found") }
+      guard let offer = Self.sampleOffers.first(where: { $0["id"] as? String == id }) else {
+        return Self.problem("offer-not-found")
+      }
+      var detail = offerNow(offer)
       detail["couponCodes"] = couponCodes.filter { ($0["offer"] as! Object)["id"] as? String == id }
       return (200, detail)
 
@@ -186,9 +193,11 @@ final class PreviewTransport: Transport, @unchecked Sendable {
   }
 
   private func revealCoupon(_ couponId: String) -> (Int, Object?) {
-    let offer = Self.fixture("responses/getOffer.200")
+    let isAsked = { (coupon: Object) in coupon["id"] as? String == couponId }
     guard
-      let coupon = (offer["coupons"] as! [Object]).first(where: { $0["id"] as? String == couponId })
+      let offer = Self.sampleOffers.first(where: {
+        ($0["coupons"] as! [Object]).contains(where: isAsked)
+      }), let coupon = (offer["coupons"] as! [Object]).first(where: isAsked)
     else { return Self.problem("coupon-not-found") }
     // The reveal limit counts before anything else, as on a deployment.
     if case .rateLimited = reveal { return Self.problem("rate-limited") }
@@ -209,16 +218,19 @@ final class PreviewTransport: Transport, @unchecked Sendable {
       case .other: return (409, Self.unknownConflict)
       }
     }
-    var couponCode = Self.withPreviewCode(Self.fixture("responses/revealCoupon.201"))
+    let sample = Self.fixture("responses/revealCoupon.201")
+    let sampleCoupon = sample["coupon"] as! Object
+    var couponCode = Self.withPreviewCode(sample)
     couponCode["id"] = UUID().uuidString.lowercased()
     couponCode["revealedAt"] = Self.now()
     couponCode["expiresAt"] = later
     couponCode["clickOut"] = coupon["clickOut"]
-    // A new code of the preview is the user's for good: no waiting period.
-    var source = Self.ending(coupon, at: later)
+    // A new code is the user's for good, except of the coupon the sample's reveal is of: that one
+    // gives another code after a waiting period.
+    var source = coupon
     source.removeValue(forKey: "clickOut")
-    source.removeValue(forKey: "nextRevealAt")
-    couponCode["coupon"] = source
+    if isAsked(sampleCoupon) { source["nextRevealAt"] = sampleCoupon["nextRevealAt"] }
+    couponCode["coupon"] = Self.current(source, endsAt: later, nextRevealAt: nextRevealAt)
     couponCode["offer"] = ["id": offer["id"]!, "listed": true, "brand": offer["brand"]!]
     if report == .notAllowed { couponCode["codeReport"] = Self.notAllowed }
     couponCodes.insert(couponCode, at: 0)
@@ -301,7 +313,7 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     var offer = offer
     let held = Set(couponCodes.compactMap { ($0["coupon"] as! Object)["id"] as? String })
     offer["coupons"] = (offer["coupons"] as! [Object]).map { coupon in
-      var coupon = Self.ending(coupon, at: later)
+      var coupon = Self.current(coupon, endsAt: later, nextRevealAt: nextRevealAt)
       coupon.removeValue(forKey: "nextRevealAt")
       guard let id = coupon["id"] as? String, held.contains(id) else { return coupon }
       let heldCoupon = couponCodes.first { ($0["coupon"] as! Object)["id"] as? String == id }
@@ -311,11 +323,17 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     return offer
   }
 
-  /// `coupon` with its end, if it has one, at `date`.
-  private static func ending(_ coupon: Object, at date: String) -> Object {
+  /// `coupon` with its end and its waiting period, if it has them, at these times.
+  private static func current(_ coupon: Object, endsAt: String, nextRevealAt: String) -> Object {
     var coupon = coupon
-    if coupon["endsAt"] != nil { coupon["endsAt"] = date }
+    if coupon["endsAt"] != nil { coupon["endsAt"] = endsAt }
+    if coupon["nextRevealAt"] != nil { coupon["nextRevealAt"] = nextRevealAt }
     return coupon
+  }
+
+  /// The offers of the sample's list, which every other route of the preview answers from too.
+  private static var sampleOffers: [Object] {
+    fixture("responses/listOffers.200")["items"] as! [Object]
   }
 
   /// A refusal of a reveal or a report with a code no SDK version knows yet.

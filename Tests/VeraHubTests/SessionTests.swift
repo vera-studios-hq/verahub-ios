@@ -91,7 +91,7 @@ func couponCodesPage(code: String) -> String {
     let token = TokenCallback("old", "new")
     let client = makeClient(api, userId: "user-a", token: token)
 
-    #expect(try await client.couponCodes().loadNext().count == 1)
+    #expect(try await client.couponCodes().loadNext().count == 2)
     #expect(token.calls == 2)
     #expect(api.received("GET", "/v1/me/coupon-codes").map(\.token) == ["old", "new"])
   }
@@ -307,7 +307,7 @@ func couponCodesPage(code: String) -> String {
       return
     }
     #expect(isNew == created)
-    #expect(couponCode.code == "ALPEN-7K4Q-92XD")
+    #expect(couponCode.code == "KAFFEE-3M8T-51RW")
     #expect(couponCode.expiresAt == date("2027-03-31T21:59:59.000Z"))
     #expect(couponCode.clickOut.url.host == "go.verahub.de")
     #expect(couponCode.coupon.nextRevealAt == date("2026-12-23T09:30:00.000Z"))
@@ -321,7 +321,7 @@ func couponCodesPage(code: String) -> String {
       "POST", "/v1/me/coupon-codes",
       Answer(status: 201, body: fixture("responses/revealCoupon.201")))
     let client = makeClient(api)
-    let offer = try #require(try await client.offers().loadNext().first)
+    let offer = try #require(try await client.offers().loadNext().dropFirst().first)
 
     _ = try await client.reveal(offer.coupons[0])
     _ = try await client.reveal(couponId: offer.coupons[0].id)

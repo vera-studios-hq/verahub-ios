@@ -23,7 +23,7 @@ public final class VeraHubPreviewServer: Sendable {
   public enum RevealBehaviour: Sendable, Hashable {
     /// A coupon the user holds no code of gives them a new one,
     /// ``VeraHub/RevealResult/revealed(_:created:)`` with `created` `true`. One they hold a code
-    /// of, such as the sample's coupon with a waiting period, answers that code with `created`
+    /// of, such as the first sample offer's first coupon, answers that code with `created`
     /// `false`, as a deployment does.
     case succeed
     /// Every reveal of a coupon the user holds no code of answers as if the coupon were

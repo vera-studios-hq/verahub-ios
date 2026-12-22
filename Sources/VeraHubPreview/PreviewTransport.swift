@@ -204,8 +204,8 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     // The reveal limit counts before anything else, as on a deployment.
     if case .rateLimited = reveal { return Self.problem("rate-limited") }
     // As the API answers: the code the user holds of the coupon, whatever has happened to the
-    // coupon since; in the preview it always blocks a new one, the sample's waiting period being
-    // ahead.
+    // coupon since; in the preview it always blocks a new one, as no waiting period of the sample
+    // ends.
     if let held = couponCodes.first(where: {
       ($0["coupon"] as! Object)["id"] as? String == couponId
     }) {

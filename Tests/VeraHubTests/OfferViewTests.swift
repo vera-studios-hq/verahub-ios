@@ -11,7 +11,7 @@ struct ViewHarness {
 
   init(
     consent: Consent = Consent(analytics: true, personalisation: false), api: FakeAPI = FakeAPI(),
-    backgroundTime: FakeBackgroundTime? = nil
+    backgroundTime: FakeBackgroundTime? = nil, userId: String = "u-1", log: LogLines? = nil
   ) {
     self.api = api
     api.on("GET", "/v1/me/offers") { _ in
@@ -19,7 +19,8 @@ struct ViewHarness {
         json: page(
           offerIds: ["o-1", "o-2"], feedId: "feed-\(UUID().uuidString.prefix(8))", next: nil))
     }
-    client = makeClient(api, consent: consent, clock: clock, backgroundTime: backgroundTime)
+    client = makeClient(
+      api, userId: userId, consent: consent, clock: clock, backgroundTime: backgroundTime, log: log)
   }
 
   func feed() async throws -> [Offer] { try await client.offers().loadNext() }

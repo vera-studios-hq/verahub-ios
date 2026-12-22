@@ -13,6 +13,24 @@ import Testing
     #expect(api.received.allSatisfy { $0.path == "/v1/me/consent" })
   }
 
+  @Test func anIdsLengthIsCountedInCodePoints() async throws {
+    // One grapheme, and 65 UTF-16 units: the spec's `maxLength` counts code points.
+    let longest = "😀" + String(repeating: "\u{301}", count: 63)
+    let tooLong = longest + "\u{301}"
+    let api = FakeAPI()
+    api.on("GET", "/v1/me/offers/\(longest)", .ok("responses/getOffer.200"))
+    let client = makeClient(api)
+
+    _ = try await client.offerDetail(offerId: longest)
+    let error = await veraHubError { try await client.offerDetail(offerId: tooLong) }
+
+    #expect(error?.kind == .offerNotFound)
+    // The message quotes the id's first 64 code points only.
+    #expect(error?.message.unicodeScalars.filter { $0 == "\u{301}" }.count == 63)
+    let paths = api.received.map(\.rawPath).filter { $0 != "/v1/me/consent" }
+    #expect(paths == ["/v1/me/offers/%F0%9F%98%80" + String(repeating: "%CC%81", count: 63)])
+  }
+
   @Test func anIdIsOnePathSegment() async throws {
     let api = FakeAPI()
     api.on("GET", "/v1/me/offers/../coupon-codes?x", .ok("responses/getOffer.200"))

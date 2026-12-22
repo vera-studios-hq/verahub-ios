@@ -283,11 +283,12 @@ actor EventPipeline {
         case .ignore:
           break
         case .pause(let retryAfter):
-          session.log.error("Sending the consent failed; it is sent again later: \(error)")
+          session.log.error(
+            "Sending the consent failed; it is sent again later: \(Self.logName(error))")
           pause(retryAfter: retryAfter)
         case .stop:
           session.log.error(
-            "VeraHub refused the consent; it is sent again when it changes: \(error)"
+            "VeraHub refused the consent; it is sent again when it changes: \(Self.logName(error))"
           )
           stop()
         }
@@ -333,12 +334,12 @@ actor EventPipeline {
           }
           let dropped = before - queue.count
           session.log.error(
-            "Sending \(batch.count) offer views failed\(dropped > 0 ? "; dropped \(dropped)" : ""): \(error)"
+            "Sending \(batch.count) offer views failed\(dropped > 0 ? "; dropped \(dropped)" : ""): \(Self.logName(error))"
           )
           pause(retryAfter: retryAfter)
         case .stop:
           session.log.error(
-            "VeraHub refused \(batch.count) offer views; no more are sent: \(error)")
+            "VeraHub refused \(batch.count) offer views; no more are sent: \(Self.logName(error))")
           stop()
         }
         return
@@ -360,6 +361,13 @@ actor EventPipeline {
   private func stop() {
     stopped = true
     queue.removeAll()
+  }
+
+  /// How the log names a failed send's error. The token callback's own is named by its type only:
+  /// its text can hold the `userId` the callback was given, or a token.
+  private static func logName(_ error: any Error) -> String {
+    error is Problem || error is VeraHubError
+      ? "\(error)" : "the token callback threw \(type(of: error))"
   }
 
   /// What a failed send means for the next ones.

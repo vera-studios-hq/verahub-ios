@@ -245,11 +245,13 @@ func makeClient(
   _ api: FakeAPI, userId: String = "u-1", benefitKinds: Set<BenefitKind> = [.coupon],
   consent: Consent = Consent(analytics: true, personalisation: true),
   clock: ManualClock = ManualClock(), token: TokenCallback = TokenCallback("t-1"),
-  backgroundTime: FakeBackgroundTime? = nil, log: LogLines? = nil
+  backgroundTime: FakeBackgroundTime? = nil, log: LogLines? = nil,
+  tokenCallback: (@Sendable (String) async throws -> String)? = nil
 ) -> VeraHubClient {
   VeraHubClient(
     userId: userId, benefitKinds: benefitKinds, consent: consent,
-    logLevel: log == nil ? .off : .debug, logSink: log?.sink, token: token.callback,
+    logLevel: log == nil ? .off : .debug, logSink: log?.sink,
+    token: tokenCallback ?? token.callback,
     transport: api, clock: clock, backgroundTime: backgroundTime)
 }
 

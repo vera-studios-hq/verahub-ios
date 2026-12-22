@@ -48,6 +48,34 @@ import Testing
 }
 
 @Suite struct LenientListTests {
+  @Test(
+    arguments: [
+      (nil, "2027-01-01T00:00:00.000Z", [false]),
+      (nil, nil, [true]),
+      (false, nil, [false]),
+      ("yes", nil, []),
+    ] as [((any Sendable)?, String?, [Bool])])
+  func aMissingRevealsNewCodeComesFromWhetherTheUserWaits(
+    stated: (any Sendable)?, nextRevealAt: String?, expected: [Bool]
+  ) async throws {
+    var list = json(fixture("responses/listOffers.200")) as! [String: Any]
+    var offer = (list["items"] as! [[String: Any]])[0]
+    var coupon = (offer["coupons"] as! [[String: Any]])[0]
+    coupon["revealsNewCode"] = stated
+    coupon["nextRevealAt"] = nextRevealAt
+    offer["coupons"] = [coupon]
+    list["items"] = [offer]
+    list.removeValue(forKey: "nextCursor")
+    let api = FakeAPI()
+    api.on(
+      "GET", "/v1/me/offers",
+      Answer(status: 200, body: try JSONSerialization.data(withJSONObject: list)))
+
+    let offers = try await makeClient(api).offers().loadNext()
+
+    #expect(offers[0].coupons.map(\.revealsNewCode) == expected)
+  }
+
   @Test func anUnreadableOfferIsSkippedAndTheOthersShown() async throws {
     var list = json(fixture("responses/listOffers.200")) as! [String: Any]
     let offer = (list["items"] as! [[String: Any]])[0]

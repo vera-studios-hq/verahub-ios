@@ -29,6 +29,7 @@ import Testing
         == "https://go.verahub.de/c/Z_5x3itlMvapTalKrIRGLVRHZb_y2YHV")
     #expect(offer.coupons[1].conditions == nil)
     #expect(offer.coupons[1].nextRevealAt == nil)
+    #expect(offer.coupons.map(\.revealsNewCode) == [false, true])
     #expect(offer.feedId == "AQEBmo8wHkR8CbKoXW8-nBonaSLSpIw-H6BbfSnkwGqR89K45Fc")
     // An offer without a subline, of a brand without a wide logo.
     #expect(offers[1].subline == nil)

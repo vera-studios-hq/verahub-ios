@@ -70,15 +70,52 @@ import VeraHubPreview
     #expect(try await client.reveal(offer.coupons[0]) == .revealed(couponCode, created: false))
   }
 
-  @Test func theSampleHasAnExpiredCodeWhichItsCouponStillAnswers() async throws {
+  @Test func theSampleHasAnExpiredCodeWhoseCouponGivesANewOneOnce() async throws {
     let client = VeraHubPreviewServer(benefitKinds: [.coupon], latency: 0).client
     let expired = try await client.couponCodes().loadNext()[1]
     #expect(expired.isExpired)
     #expect(try #require(expired.expiresAt) < Date())
     #expect(expired.codeReport?.isAllowed == false)
-    #expect(
-      try await client.reveal(couponId: expired.coupon.id) == .revealed(expired, created: false))
     #expect(try await client.reportCouponCode(expired) == .expired)
+    #expect(expired.coupon.nextRevealAt == nil)
+    #expect(expired.coupon.revealsNewCode)
+
+    guard
+      case .revealed(let next, created: true) = try await client.reveal(couponId: expired.coupon.id)
+    else {
+      Issue.record("expected a new code")
+      return
+    }
+    #expect(!next.isExpired)
+    #expect(!next.coupon.revealsNewCode)
+    #expect(try #require(next.coupon.nextRevealAt) > Date())
+    let detail = try await client.offerDetail(offerId: expired.offer.id)
+    #expect(detail.couponCodes.map(\.id) == [next.id, expired.id])
+    #expect(detail.couponCodes[1].coupon == next.coupon)
+    #expect(detail.offer.coupons[0].nextRevealAt == next.coupon.nextRevealAt)
+    #expect(!detail.offer.coupons[0].revealsNewCode)
+    #expect(
+      try await client.reveal(couponId: expired.coupon.id) == .revealed(next, created: false))
+  }
+
+  @Test func theSampleSaysBeforeARevealWhetherItGivesANewCode() async throws {
+    let client = VeraHubPreviewServer(benefitKinds: [.coupon], latency: 0).client
+    let coupons = try await client.offers().loadNext().flatMap(\.coupons)
+    // Held with a waiting period; not held; not held; held and expired, with a new one ready; not
+    // held.
+    #expect(coupons.map(\.revealsNewCode) == [false, true, true, true, true])
+    #expect(coupons.map { $0.nextRevealAt != nil } == [true, false, false, false, false])
+    for coupon in coupons {
+      guard case .revealed(_, let created) = try await client.reveal(coupon) else {
+        Issue.record("expected a code")
+        return
+      }
+      #expect(created == coupon.revealsNewCode)
+    }
+    // Now each is held: for good, or until its waiting period ends.
+    let held = try await client.offers().loadNext().flatMap(\.coupons)
+    #expect(held.map(\.revealsNewCode) == [false, false, false, false, false])
+    #expect(held.map { $0.nextRevealAt != nil } == [true, false, true, true, false])
   }
 
   @Test func theSampleListsArePagedByTheChosenPageSize() async throws {

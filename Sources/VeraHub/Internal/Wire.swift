@@ -49,6 +49,12 @@ struct WireClickOut: Decodable {
   var model: ClickOut { ClickOut(url: url) }
 }
 
+/// A coupon's `revealsNewCode`. A VeraHub that does not state it yet answers as in 0.3: whatever is
+/// not waiting may give a new code.
+private func newCodeRevealed(_ stated: Bool?, nextRevealAt: Date?) -> Bool {
+  stated ?? (nextRevealAt == nil)
+}
+
 struct WireCoupon: Decodable {
   let id: String
   let title: String
@@ -56,12 +62,15 @@ struct WireCoupon: Decodable {
   let conditions: String?
   let endsAt: Date?
   let nextRevealAt: Date?
+  let revealsNewCode: Bool?
   let clickOut: WireClickOut
 
   func model(feed: FeedLoad?) -> Coupon {
     Coupon(
       id: id, title: title, valueText: valueText, conditions: conditions, endsAt: endsAt,
-      nextRevealAt: nextRevealAt, clickOut: clickOut.model, feed: feed)
+      nextRevealAt: nextRevealAt,
+      revealsNewCode: newCodeRevealed(revealsNewCode, nextRevealAt: nextRevealAt),
+      clickOut: clickOut.model, feed: feed)
   }
 }
 
@@ -160,6 +169,7 @@ struct WireCouponCode: Decodable {
     let conditions: String?
     let endsAt: Date?
     let nextRevealAt: Date?
+    let revealsNewCode: Bool?
   }
 
   struct Offer: Decodable {
@@ -185,7 +195,8 @@ struct WireCouponCode: Decodable {
       clickOut: clickOut.model,
       coupon: CouponCodeCoupon(
         id: coupon.id, title: coupon.title, valueText: coupon.valueText,
-        conditions: coupon.conditions, endsAt: coupon.endsAt, nextRevealAt: coupon.nextRevealAt),
+        conditions: coupon.conditions, endsAt: coupon.endsAt, nextRevealAt: coupon.nextRevealAt,
+        revealsNewCode: newCodeRevealed(coupon.revealsNewCode, nextRevealAt: coupon.nextRevealAt)),
       offer: CouponCodeOffer(id: offer.id, isListed: offer.listed, brand: offer.brand.model),
       codeReport: codeReport?.item?.model)
   }

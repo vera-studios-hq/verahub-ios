@@ -199,11 +199,9 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     // The reveal limit counts before anything else, as on a deployment.
     if case .rateLimited = reveal { return Self.problem("rate-limited") }
     // As the API answers: the code the user holds of the coupon, whatever has happened to the
-    // coupon since; in the preview it always blocks a new one, as no waiting period of the sample
-    // ends.
-    if let held = couponCodes.first(where: {
-      ($0["coupon"] as! Object)["id"] as? String == couponId
-    }) {
+    // coupon since, unless a reveal gives them a new one, as for the sample's expired code.
+    let held = couponCodes.first { isAsked($0["coupon"] as! Object) }
+    if let held, (held["coupon"] as! Object)["revealsNewCode"] as? Bool != true {
       return (200, held)
     }
     if case .unavailable(let reason) = reveal {
@@ -222,14 +220,20 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     couponCode["revealedAt"] = Self.now()
     couponCode["expiresAt"] = later
     couponCode["clickOut"] = coupon["clickOut"]
-    // A new code is the user's for good, except of the coupon the sample's reveal is of: that one
-    // gives another code after a waiting period.
+    // A new code is the user's for good, except of a coupon that gives another one after a waiting
+    // period: the one the sample's reveal is of, and one that gave the user a code before.
     var source = coupon
     source.removeValue(forKey: "clickOut")
-    if isAsked(sampleCoupon) { source["nextRevealAt"] = sampleCoupon["nextRevealAt"] }
-    couponCode["coupon"] = Self.current(source, endsAt: later, nextRevealAt: nextRevealAt)
+    if isAsked(sampleCoupon) || held != nil { source["nextRevealAt"] = nextRevealAt }
+    source["revealsNewCode"] = false
+    source = Self.current(source, endsAt: later, nextRevealAt: nextRevealAt)
+    couponCode["coupon"] = source
     couponCode["offer"] = ["id": offer["id"]!, "listed": true, "brand": offer["brand"]!]
     if report == .notAllowed { couponCode["codeReport"] = Self.notAllowed }
+    // Every code of a coupon says the same about the coupon.
+    for index in couponCodes.indices where isAsked(couponCodes[index]["coupon"] as! Object) {
+      couponCodes[index]["coupon"] = source
+    }
     couponCodes.insert(couponCode, at: 0)
     return (201, couponCode)
   }
@@ -297,17 +301,16 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     return couponCode
   }
 
-  /// An offer as it stands for the user: a coupon they hold a code of waits until
-  /// `nextRevealAt`, one they hold none of answers at once.
+  /// An offer as it stands for the user: a coupon they hold a code of says what the code's coupon
+  /// says about a new one, and one they hold none of gives them their first.
   private func offerNow(_ offer: Object) -> Object {
     var offer = offer
-    let held = Set(couponCodes.compactMap { ($0["coupon"] as! Object)["id"] as? String })
     offer["coupons"] = (offer["coupons"] as! [Object]).map { coupon in
       var coupon = Self.current(coupon, endsAt: later, nextRevealAt: nextRevealAt)
-      coupon.removeValue(forKey: "nextRevealAt")
-      guard let id = coupon["id"] as? String, held.contains(id) else { return coupon }
-      let heldCoupon = couponCodes.first { ($0["coupon"] as! Object)["id"] as? String == id }
-      coupon["nextRevealAt"] = (heldCoupon?["coupon"] as? Object)?["nextRevealAt"]
+      let held = couponCodes.lazy.map { $0["coupon"] as! Object }
+        .first { $0["id"] as? String == coupon["id"] as? String }
+      coupon["nextRevealAt"] = held?["nextRevealAt"]
+      coupon["revealsNewCode"] = held.map { $0["revealsNewCode"] as! Bool } ?? true
       return coupon
     }
     return offer

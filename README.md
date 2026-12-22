@@ -21,7 +21,7 @@ Version**, and add:
 With `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/vera-studios-hq/verahub-ios", .upToNextMinor(from: "0.3.0")),
+.package(url: "https://github.com/vera-studios-hq/verahub-ios", .upToNextMinor(from: "0.4.0")),
 ```
 
 A version rule needs a [release](https://github.com/vera-studios-hq/verahub-ios/releases). Before
@@ -322,10 +322,9 @@ app you release.
 
 ## Privacy
 
-Versions after 0.3.1 of the `VeraHub` module ship a privacy manifest, `PrivacyInfo.xcprivacy`,
-which Xcode adds to your app's privacy report (archive the app, then Control-click the archive in
-the Organizer and choose **Generate Privacy Report**). The SDK calls none of Apple's
-required-reason APIs and does not track. VeraHub is the SDK's recipient, a third party for your
+Since 0.4.0, the `VeraHub` module ships a privacy manifest, `PrivacyInfo.xcprivacy`, which Xcode
+adds to your app's privacy report (archive the app, then Control-click the archive in the Organizer
+and choose **Generate Privacy Report**). The SDK calls none of Apple's required-reason APIs and does not track. VeraHub is the SDK's recipient, a third party for your
 app, so your app's privacy label in App Store Connect covers what the SDK sends. Declare each of
 these as **linked to the user** and **not used for tracking**:
 
@@ -349,8 +348,8 @@ module, which does not belong in the app you release, sends nothing.
 ## Versions
 
 The SDK uses semantic versioning, and its releases are tagged `x.y.z`. The VeraHub SDKs share
-major and minor versions: the Android SDK at the same minor version has the same features, while
-patch versions are each SDK's own. Each release was built against the publisher API
+major and minor versions: the Android and TypeScript SDKs at the same minor version have the same
+features, while patch versions are each SDK's own. Each release was built against the publisher API
 specification in [`spec/publisher.json`](spec/publisher.json) at its tag, which its release notes
 link.
 

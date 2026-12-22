@@ -51,7 +51,8 @@ public final class VeraHubPreviewServer: Sendable {
     case succeed
     /// The user's codes cannot be reported, for a reason this SDK version does not know: their
     /// ``VeraHub/CouponCode/codeReport`` is not allowed and has no `nextReportAt`, also for a
-    /// code a reveal gives. A report anyway answers ``VeraHub/CodeReportResult/notAllowed``.
+    /// code a reveal gives. A report of a code that has not expired answers
+    /// ``VeraHub/CodeReportResult/notAllowed``.
     case notAllowed
     /// The codes the user holds when the preview starts have expired:
     /// ``VeraHub/CouponCode/isExpired`` is `true`, and a report answers

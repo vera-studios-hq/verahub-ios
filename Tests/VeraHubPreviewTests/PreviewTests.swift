@@ -279,9 +279,12 @@ import VeraHubPreview
       consent: Consent(analytics: false, personalisation: false), reveal: .succeed,
       report: .expired, latency: 0, clock: clock
     ).client
-    let held = try #require(try await client.couponCodes().loadNext().first)
+    let couponCodes = try await client.couponCodes().loadNext()
+    let held = try #require(couponCodes.first)
     #expect(held.isExpired)
     #expect(try #require(held.expiresAt) <= clock.now())
+    // The sample's expired code keeps the expiry the spec's example gives it.
+    #expect(couponCodes[1].expiresAt == ISO8601DateFormatter().date(from: "2026-11-15T22:59:59Z"))
     #expect(held.codeReport?.isAllowed == false)
     #expect(held.codeReport?.nextReportAt == nil)
     let offer = try #require(try await client.offers().loadNext().first)

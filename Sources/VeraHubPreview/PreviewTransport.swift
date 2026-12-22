@@ -49,7 +49,9 @@ final class PreviewTransport: Transport, @unchecked Sendable {
       case .notAllowed:
         couponCode["codeReport"] = Self.notAllowed
         return couponCode
-      case .expired: return Self.expired(couponCode, at: now)
+      case .expired:
+        if couponCode["expired"] as? Bool == true { return couponCode }
+        return Self.expired(couponCode, at: now)
       }
     }
   }

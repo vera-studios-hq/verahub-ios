@@ -324,9 +324,9 @@ app you release.
 
 Since 0.4.0, the `VeraHub` module ships a privacy manifest, `PrivacyInfo.xcprivacy`, which Xcode
 adds to your app's privacy report (archive the app, then Control-click the archive in the Organizer
-and choose **Generate Privacy Report**). The SDK calls none of Apple's required-reason APIs and does not track. VeraHub is the SDK's recipient, a third party for your
-app, so your app's privacy label in App Store Connect covers what the SDK sends. Declare each of
-these as **linked to the user** and **not used for tracking**:
+and choose **Generate Privacy Report**). The SDK calls none of Apple's required-reason APIs and
+does not track. VeraHub is the SDK's recipient, a third party for your app, so your app's privacy
+label in App Store Connect covers what the SDK sends. Declare each of these as **linked to the user** and **not used for tracking**:
 
 | Data type (App Store Connect)       | Purposes                     | What the SDK sends                                                                                 |
 | ----------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------- |

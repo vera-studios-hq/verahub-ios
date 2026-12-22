@@ -7,6 +7,8 @@ import Testing
   private let couponCodeId = "019a8f2e-7c41-7d30-9b5e-3f0c2a6d8e14"
   private var reportsPath: String { "/v1/me/coupon-codes/\(couponCodeId)/reports" }
 
+  private static func emoji(_ count: Int) -> String { String(repeating: "😀", count: count) }
+
   @Test func aReportWithACommentSendsItAndReadsTheReport() async throws {
     let api = FakeAPI()
     api.on(
@@ -29,6 +31,25 @@ import Testing
     #expect(
       sent.bodyJSON as NSDictionary == json(fixture("requests/reportCouponCode")) as! NSDictionary)
     #expect(sent.query.isEmpty)
+  }
+
+  // The fake API refuses a body the spec does not take, so each of these is one VeraHub stores.
+  @Test(
+    arguments: [
+      ("a\r\nb\rc\nd", "a\nb\nc\nd"),
+      ("a\tb\u{0}c\u{7F}d\u{85}e", "a b c d e"),
+      ("\(emoji(499))\r\nend", "\(emoji(499))\n"),
+      ("\(emoji(498))\u{A0}\n", "\(emoji(498))\u{A0}\n"),
+    ] as [(String, String)])
+  func aCommentIsSentAsVeraHubTakesIt(typed: String, sent: String) async throws {
+    let api = FakeAPI()
+    api.on(
+      "POST", reportsPath, Answer(status: 201, body: fixture("responses/reportCouponCode.201")))
+    _ = try await makeClient(api).reportCouponCode(couponCodeId: couponCodeId, comment: typed)
+    let body = try #require(api.received("POST", reportsPath).first).bodyJSON
+    let comment = try #require(body["comment"] as? String)
+    // Compared by scalars: Swift's `==` takes canonically equivalent texts as equal.
+    #expect(Array(comment.unicodeScalars) == Array(sent.unicodeScalars))
   }
 
   @Test func aReportWithoutACommentSendsAnEmptyObject() async throws {

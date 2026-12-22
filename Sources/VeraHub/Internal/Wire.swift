@@ -214,6 +214,22 @@ struct WireCodeReport: Decodable {
 
 struct WireCodeReportRequest: Encodable, Sendable {
   let comment: String?
+
+  /// `comment` as VeraHub takes it: line feeds as its only control characters, and at most 500
+  /// Unicode scalars.
+  init(comment: String?) {
+    self.comment = comment.map { comment in
+      let text = comment.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars.map {
+        scalar -> Unicode.Scalar in
+        switch scalar.value {
+        case 0x0A, 0x0D: "\n"
+        case 0x00...0x1F, 0x7F...0x9F: " "
+        default: scalar
+        }
+      }
+      return String(String.UnicodeScalarView(text.prefix(500)))
+    }
+  }
 }
 
 /// The extension of the problem `already-reported`.

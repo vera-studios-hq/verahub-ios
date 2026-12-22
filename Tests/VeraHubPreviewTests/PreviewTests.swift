@@ -146,6 +146,34 @@ import VeraHubPreview
     #expect(try await client.couponCodes().loadNext().count == 2)
   }
 
+  @Test func everyImageLoadsWithoutANetworkInTheSizeItStates() async throws {
+    let client = VeraHubPreviewServer(benefitKinds: [.coupon], latency: 0).client
+    let offers = try await client.offers().loadNext()
+    let brands =
+      offers.map(\.brand) + (try await client.couponCodes().loadNext().map(\.offer.brand))
+    let images =
+      offers.flatMap { [$0.images.wide, $0.images.square, $0.images.tall] }
+      + brands.flatMap { [$0.logo, $0.logoWide].compactMap { $0 } }
+    #expect(images.count > 20)
+    for image in images {
+      let prefix = "data:image/png;base64,"
+      let url = image.url.absoluteString
+      try #require(url.hasPrefix(prefix))
+      let png = try #require(Data(base64Encoded: String(url.dropFirst(prefix.count))))
+      // A PNG's header holds the width at byte 16 and the height at byte 20, big-endian.
+      let number = { (start: Int) -> Int in
+        png[start..<start + 4].reduce(0) { $0 << 8 | Int($1) }
+      }
+      #expect(number(0) == 0x8950_4E47)
+      #expect(number(16) == image.width)
+      #expect(number(20) == image.height)
+      // Apple's `URLSession`, which `AsyncImage` uses, loads data URLs.
+      #if canImport(Darwin)
+        #expect(try await URLSession.shared.data(from: image.url).0 == png)
+      #endif
+    }
+  }
+
   @Test func aCodeCanBeReportedOnceADayAsOnADeployment() async throws {
     let client = VeraHubPreviewServer(benefitKinds: [.coupon], latency: 0).client
     let held = try #require(try await client.couponCodes().loadNext().first)
@@ -163,22 +191,10 @@ import VeraHubPreview
     #expect(
       try await client.reportCouponCode(held)
         == .alreadyReported(nextReportAt: report.nextReportAt))
-    // A comment VeraHub refuses fails before the coupon code is looked up, as on a deployment:
-    // 501 code points as sent, though 500 after trimming; a tab; a carriage return.
-    for comment in [String(repeating: "😀", count: 500) + " ", "a\tb", "line\r\n"] {
-      do {
-        _ = try await client.reportCouponCode(couponCodeId: "nope", comment: comment)
-        Issue.record("Expected the comment to be refused")
-      } catch let error as VeraHubError {
-        #expect(error.kind == .unexpected)
-        #expect(error.status == 400)
-      }
-    }
-    let allowedComment = String(repeating: "😀", count: 499) + "\n"
     let other = try await client.reveal(
       try #require(try await client.offers().loadNext().first).coupons[1])
     let fresh = try #require(other.couponCode)
-    #expect(try await client.reportCouponCode(fresh, comment: allowedComment).report != nil)
+    #expect(try await client.reportCouponCode(fresh).report != nil)
     do {
       _ = try await client.reportCouponCode(couponCodeId: "nope")
       Issue.record("Expected couponCodeNotFound")

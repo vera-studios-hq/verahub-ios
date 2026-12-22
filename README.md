@@ -42,7 +42,8 @@ dependencies; in Xcode, remove the package and add it again with the new address
 
 In the module `VeraHubPreview`, `VeraHubPreviewServer` stands in for VeraHub: its `client` answers
 from sample offers, categories, and coupon codes, with no network and no token. Its codes start
-with `PREVIEW-` and work in no shop.
+with `PREVIEW-` and work in no shop, and its images are placeholders in the sizes VeraHub serves,
+as data URLs, which `AsyncImage` and `URLSession` load.
 
 ```swift
 import SwiftUI
@@ -90,8 +91,7 @@ coupon, and a new code for it comes later (its `nextRevealAt`): revealing it ans
 `created: false`. The second offer's coupon gives a new code that has a `nextRevealAt` itself, and
 the third's answers a code the user holds that has expired.
 A report of a code answers as on a deployment too: once, and then `.alreadyReported` for 24
-hours, with the code's `codeReport` showing it; a comment VeraHub would refuse throws
-`unexpected`.
+hours, with the code's `codeReport` showing it.
 
 To see your other states, pass options: `reveal: .unavailable(.soldOut)` answers every reveal of
 a coupon the user holds no code of as unavailable, `reveal: .rateLimited(retryAfter: 30)` refuses
@@ -259,12 +259,12 @@ refusing the report for a reason this SDK version does not know; nothing was sto
 `codeReport` says whether a report is allowed now and, after one, `nextReportAt`; read it again
 with the code after a report. It is `nil` only when VeraHub's answer did not carry it.
 
-A comment holds up to 500 Unicode scalars (`comment.unicodeScalars.count`) as you pass it, and
-its only allowed control character is the line feed: tabs, carriage returns (so `\r\n`), and
-other control characters are refused. VeraHub refuses a comment that breaks these rules, and the
-call throws `unexpected`, so limit and clean the text field before you pass it. VeraHub stores
-the comment trimmed, and a blank one as none. `reportCouponCode(couponCodeId:comment:)` reports
-by id; an id the user holds no code with throws `couponCodeNotFound`.
+Pass the comment as the user typed it. VeraHub takes up to 500 Unicode scalars
+(`comment.unicodeScalars.count`), and the SDK sends the first 500: limit your text field, so the
+user sees where the comment ends. The SDK sends line breaks as line feeds and any other control
+character, such as a tab, as a space. VeraHub stores the comment trimmed, and a blank one as none.
+`reportCouponCode(couponCodeId:comment:)` reports by id; an id the user holds no code with throws
+`couponCodeNotFound`.
 
 ## Errors
 
@@ -286,9 +286,13 @@ Calls throw `VeraHubError`; branch on its `kind`:
 | `misconfigured`      | An invalid `userId`, no benefit kinds, or an unusable token.          |
 | `unexpected`         | An answer this SDK version does not understand; quote the request id. |
 
-Its `message` is for developers; show users your own words. An error your token callback throws
-is rethrown unchanged, except a cancellation of its own (`unexpected`). A reveal that gives no
-code is a result, not an error, and so is a report that VeraHub did not store.
+After `noConnection`, `serviceUnavailable`, and `rateLimited`, the user can try again; the SDK has
+already retried what can pass by itself. `misconfigured`, `userMismatch`, and `unexpected` are for
+you to look into: show users a general text, as for a kind you do not know.
+
+An error's `message` is for developers; show users your own words. An error your token callback
+throws is rethrown unchanged, except a cancellation of its own (`unexpected`). A reveal that gives
+no code is a result, not an error, and so is a report that VeraHub did not store.
 
 A client whose user was deleted answers `userDeleted` until its token expires, within 60 minutes.
 The next token your backend issues for that `userId`, to this client or a new one, starts a new

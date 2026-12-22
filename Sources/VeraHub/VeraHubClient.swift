@@ -248,12 +248,11 @@ public final class VeraHubClient: Sendable {
   ///
   /// - Parameters:
   ///   - couponCode: The coupon code that did not work.
-  ///   - comment: What the user says about the code, as they typed it: at most 500 Unicode
-  ///     scalars (`comment.unicodeScalars.count`) as passed, with the line feed as its only
-  ///     control character; tabs, carriage returns, and other control characters are refused.
-  ///     VeraHub refuses a comment that breaks these rules, which throws
-  ///     ``VeraHubError/Kind/unexpected``. VeraHub stores it trimmed, and an empty or blank one as
-  ///     none.
+  ///   - comment: What the user says about the code, as they typed it. VeraHub takes up to 500
+  ///     Unicode scalars (`comment.unicodeScalars.count`), and the SDK sends the first 500: limit
+  ///     your text field, so the user sees where it ends. Line breaks are sent as line feeds, and
+  ///     any other control character, such as a tab, as a space. VeraHub stores the comment
+  ///     trimmed, and an empty or blank one as none.
   public func reportCouponCode(_ couponCode: CouponCode, comment: String? = nil) async throws
     -> CodeReportResult
   {

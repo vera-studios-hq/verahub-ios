@@ -156,13 +156,8 @@ final class PreviewTransport: Transport, @unchecked Sendable {
       return revealCoupon(couponId)
 
     case "POST coupon-codes/*/reports":
-      // As the API checks it, before the coupon code: a string of at most 500 code points as
-      // sent, whose only control character is the line feed.
-      let comment = body?["comment"]
-      guard comment == nil || (comment as? String).map(Self.isValidComment) == true else {
-        return Self.problem("request-invalid")
-      }
-      return reportCouponCode(id, comment: comment as? String)
+      // The client sends only a comment VeraHub takes.
+      return reportCouponCode(id, comment: body?["comment"] as? String)
 
     case "PUT consent":
       guard let analytics = body?["analytics"] as? Bool,
@@ -300,13 +295,6 @@ final class PreviewTransport: Transport, @unchecked Sendable {
     couponCode["expired"] = true
     couponCode["codeReport"] = notAllowed
     return couponCode
-  }
-
-  private static func isValidComment(_ comment: String) -> Bool {
-    comment.unicodeScalars.count <= 500
-      && comment.unicodeScalars.allSatisfy { scalar in
-        scalar == "\n" || !(0x00...0x1F ~= scalar.value || 0x7F...0x9F ~= scalar.value)
-      }
   }
 
   /// An offer as it stands for the user: a coupon they hold a code of waits until

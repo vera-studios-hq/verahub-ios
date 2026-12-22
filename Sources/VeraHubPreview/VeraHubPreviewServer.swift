@@ -21,13 +21,13 @@ import VeraHub
 public final class VeraHubPreviewServer: Sendable {
   /// What a reveal answers in the preview.
   public enum RevealBehaviour: Sendable, Hashable {
-    /// A coupon the user holds no code of gives them a new one,
-    /// ``VeraHub/RevealResult/revealed(_:created:)`` with `created` `true`. One they hold a code
-    /// of, such as the first sample offer's first coupon, answers that code with `created`
-    /// `false`, as a deployment does.
+    /// A coupon whose ``VeraHub/Coupon/revealsNewCode`` is `true` gives a new code,
+    /// ``VeraHub/RevealResult/revealed(_:created:)`` with `created` `true`. Any other answers, as
+    /// a deployment does, the code the user holds with `created` `false`, such as the first sample
+    /// offer's first coupon, whose waiting period runs.
     case succeed
-    /// Every reveal of a coupon the user holds no code of answers as if the coupon were
-    /// unavailable for this reason; one they hold a code of answers that code, as on a deployment.
+    /// Every reveal that would give a new code is refused for this reason, as when the coupon ran
+    /// out after your screen loaded it; any other answers the code the user holds.
     /// ``VeraHub/RevealUnavailableReason/other`` answers a refusal this SDK version does not know.
     case unavailable(RevealUnavailableReason)
     /// Every reveal is refused as one over the user's reveal limit: it throws a

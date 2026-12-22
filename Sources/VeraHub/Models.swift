@@ -94,7 +94,8 @@ public struct Offer: Sendable, Hashable, Identifiable {
   /// One to three, the main category first.
   public let categories: [OfferCategory]
   /// The coupons the user can get from the offer, in VeraHub's order; empty unless the client
-  /// states ``BenefitKind/coupon``.
+  /// states ``BenefitKind/coupon``. An offer's detail also keeps a coupon the user holds an
+  /// unexpired code of that is sold out or not available to your app right now.
   public let coupons: [Coupon]
   /// The feed load the offer was listed in, which its views and its detail name.
   let feed: FeedLoad?
@@ -141,9 +142,15 @@ public struct Coupon: Sendable, Hashable, Identifiable {
   public let conditions: String?
   /// When it can no longer be revealed; `nil` while no end is set.
   public let endsAt: Date?
-  /// While the user waits for a new code, when they can reveal it for one; `nil` when a reveal
-  /// answers at once. Their latest code is in ``OfferDetail/couponCodes``.
+  /// While the user waits for a new code, when they can reveal it for one; `nil` when they do not
+  /// wait, whether or not there is a new code for them (``revealsNewCode``). Their latest code is
+  /// in ``OfferDetail/couponCodes``.
   public let nextRevealAt: Date?
+  /// Whether a reveal gives the user a new code now, their first one included: offer it then. When
+  /// `false`, ``nextRevealAt`` says when it will, if they wait for one; without it, show the code
+  /// they hold. It is as of when the offer was loaded: load it again once ``nextRevealAt`` has
+  /// passed. A reveal can still answer that the coupon is unavailable.
+  public let revealsNewCode: Bool
   /// Where a tap leads.
   public let clickOut: ClickOut
   /// The feed load of the offer it came with, which its reveal names.
@@ -210,8 +217,8 @@ public struct CodeReport: Sendable, Hashable, Identifiable {
 
 /// The coupon a coupon code came from.
 public struct CouponCodeCoupon: Sendable, Hashable, Identifiable {
-  /// The coupon's id; pass it to ``VeraHubClient/reveal(couponId:)`` for a new code once
-  /// ``nextRevealAt`` has passed.
+  /// The coupon's id; pass it to ``VeraHubClient/reveal(couponId:)`` for a new code when
+  /// ``revealsNewCode`` is `true`.
   public let id: String
   public let title: String
   public let valueText: String
@@ -219,12 +226,16 @@ public struct CouponCodeCoupon: Sendable, Hashable, Identifiable {
   public let endsAt: Date?
   /// While the user waits for a new code, when they can reveal the coupon for one.
   public let nextRevealAt: Date?
+  /// Whether a reveal of the coupon gives the user a new code now, as ``Coupon/revealsNewCode``.
+  /// Every code the user holds of one coupon says the same: offer a new one once per coupon.
+  public let revealsNewCode: Bool
 }
 
 /// The offer a coupon code came from.
 public struct CouponCodeOffer: Sendable, Hashable, Identifiable {
   public let id: String
-  /// Whether the offer is listed for the user now, so its detail can be opened.
+  /// Whether the offer's detail can be opened for the user now. It does not say that a coupon of
+  /// the offer can still be had.
   public let isListed: Bool
   public let brand: Brand
 }

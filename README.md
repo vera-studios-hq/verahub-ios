@@ -83,11 +83,12 @@ struct OfferList: View {
 `onAppear` stands in for your own visibility detection here: report an offer visible when at
 least half of it is on screen, and hidden when less than half is.
 
-Reveals answer as on a deployment. The sample user holds a code of the first coupon of the sample
-offer, and a new code for it comes later (its `nextRevealAt`): revealing it answers
-`.revealed(code, created: false)` with the held code. The second coupon gives a new code,
+Reveals answer as on a deployment. The sample user holds a code of the first offer's first
+coupon, and a new code for it comes later (its `nextRevealAt`): revealing it answers
+`.revealed(code, created: false)` with the held code. Its second coupon gives a new code,
 `created: true`, which is the user's for good: revealing it again answers that code with
-`created: false`.
+`created: false`. The second offer's coupon gives a new code that has a `nextRevealAt` itself, and
+the third's answers a code the user holds that has expired.
 A report of a code answers as on a deployment too: once, and then `.alreadyReported` for 24
 hours, with the code's `codeReport` showing it; a comment VeraHub would refuse throws
 `unexpected`.
@@ -104,7 +105,9 @@ the codes the user holds at the start expired, while a code revealed afterwards 
 of one answers `.notAllowed` or `.expired`. A button you disable or hide for these never sends that
 report, so `report: .refusedAtReport(.notAllowed)` and `.refusedAtReport(.expired)` keep the codes
 reportable and answer a report with that result instead, as when VeraHub refuses a code after your
-screen loaded it; after `.expired`, the reported code shows as expired.
+screen loaded it; after `.expired`, the reported code shows as expired. The sample's own expired
+code stays expired under every option: it cannot be reported, and a report of it answers
+`.expired`.
 
 ## Create the client for a signed-in user
 

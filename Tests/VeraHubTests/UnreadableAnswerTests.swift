@@ -42,11 +42,11 @@ import Testing
   static let cases: [Case] = [
     reveal(
       text("responses/revealCoupon.201").replacingOccurrences(
-        of: "\"ALPEN-7K4Q-92XD\",", with: "\"\(marker)\"x,"),
+        of: "\"KAFFEE-3M8T-51RW\",", with: "\"\(marker)\"x,"),
       "a syntax error right after a code", "it is not JSON"),
     reveal(
       text("responses/revealCoupon.201").replacingOccurrences(
-        of: "\"ALPEN-7K4Q-92XD\",", with: "\(marker),"),
+        of: "\"KAFFEE-3M8T-51RW\",", with: "\(marker),"),
       "a code that is not a JSON string", "it is not JSON"),
     reveal(
       text("responses/revealCoupon.201").replacingOccurrences(
@@ -78,7 +78,7 @@ import Testing
     reveal(
       text("responses/revealCoupon.201").replacingOccurrences(
         of: "\"width\": 512", with: "\"width\": 123456789012345678901234567890"
-      ).replacingOccurrences(of: "\"ALPEN-7K4Q-92XD\"", with: "\"\(marker)\""),
+      ).replacingOccurrences(of: "\"KAFFEE-3M8T-51RW\"", with: "\"\(marker)\""),
       // Foundation on Linux reports it as a parser error, on Apple platforms at its path.
       "a number too large beside a code", "offer.brand.logo.width cannot be read", "it is not JSON"),
     report("{\"comment\": x\(marker)}", "a comment the parser cannot read", "it is not JSON"),
@@ -114,7 +114,7 @@ import Testing
 
     let codes = try await client.couponCodes().loadNext()
 
-    #expect(codes.isEmpty)
+    #expect(codes.count == 1)
     let skipped = log.lines.filter { $0.contains("Skipped an item") }
     #expect(
       skipped == [

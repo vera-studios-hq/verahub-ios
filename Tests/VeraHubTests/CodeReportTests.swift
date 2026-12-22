@@ -174,7 +174,9 @@ import Testing
       Answer(status: 201, body: fixture("responses/revealCoupon.201")))
     let client = makeClient(api)
     let allowed = CodeReportState(isAllowed: true, nextReportAt: nil)
-    #expect(try await client.couponCodes().loadNext().map(\.codeReport) == [allowed])
+    // The second is expired, so it cannot be reported.
+    let expired = CodeReportState(isAllowed: false, nextReportAt: nil)
+    #expect(try await client.couponCodes().loadNext().map(\.codeReport) == [allowed, expired])
     #expect(try await client.offerDetail(offerId: "o-1").couponCodes.map(\.codeReport) == [allowed])
     #expect(try await client.reveal(couponId: "c-1").couponCode?.codeReport == allowed)
   }

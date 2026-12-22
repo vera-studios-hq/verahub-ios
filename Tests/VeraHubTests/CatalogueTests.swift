@@ -10,7 +10,7 @@ import Testing
     let offers = try await makeClient(api).offers().loadNext()
 
     let offer = try #require(offers.first)
-    #expect(offers.count == 1)
+    #expect(offers.count == 4)
     #expect(offer.id == "019a8f2e-3a02-7f18-a4b6-1d9c8e5f2a70")
     #expect(offer.brand.name == "Alpenwerk")
     #expect(
@@ -30,6 +30,9 @@ import Testing
     #expect(offer.coupons[1].conditions == nil)
     #expect(offer.coupons[1].nextRevealAt == nil)
     #expect(offer.feedId == "AQEBmo8wHkR8CbKoXW8-nBonaSLSpIw-H6BbfSnkwGqR89K45Fc")
+    // An offer without a subline, of a brand without a wide logo.
+    #expect(offers[1].subline == nil)
+    #expect(offers[1].brand.logoWide == nil)
   }
 
   @Test func offerDetailReadsTheDetailFixtureAndKeepsTheFeedLoad() async throws {
@@ -115,7 +118,7 @@ import Testing
     let categories = try await makeClient(api).categories()
     #expect(
       categories.first
-        == CategorySummary(key: "fashion", name: "Mode & Accessoires", offerCount: 12))
+        == CategorySummary(key: "fashion", name: "Mode & Accessoires", offerCount: 2))
     #expect(
       categories.count
         == (json(fixture("responses/listCategories.200")) as! [String: [Any]])["items"]!.count)
@@ -352,7 +355,7 @@ import Testing
     }
     let couponCodes = makeClient(api).couponCodes()
     await #expect(throws: VeraHubError.self) { try await couponCodes.loadNext() }
-    #expect(try await couponCodes.loadNext().count == 1)
+    #expect(try await couponCodes.loadNext().count == 2)
   }
 }
 

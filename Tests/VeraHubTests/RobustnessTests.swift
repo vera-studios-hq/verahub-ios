@@ -111,7 +111,7 @@ import Testing
       request.query["cursor"] == nil ? Answer(status: 200, body: first) : .problem("cursor-invalid")
     }
     let couponCodes = makeClient(api).couponCodes()
-    #expect(try await couponCodes.loadNext().count == 1)
+    #expect(try await couponCodes.loadNext().count == 2)
 
     let expired = await veraHubError { try await couponCodes.loadNext() }
     let again = await veraHubError { try await couponCodes.loadNext() }

@@ -23,7 +23,7 @@ public final class VeraHubPreviewServer: Sendable {
   public enum RevealBehaviour: Sendable, Hashable {
     /// A coupon the user holds no code of gives them a new one,
     /// ``VeraHub/RevealResult/revealed(_:created:)`` with `created` `true`. One they hold a code
-    /// of, such as the sample's coupon with a waiting period, answers that code with `created`
+    /// of, such as the first sample offer's first coupon, answers that code with `created`
     /// `false`, as a deployment does.
     case succeed
     /// Every reveal of a coupon the user holds no code of answers as if the coupon were
@@ -51,17 +51,18 @@ public final class VeraHubPreviewServer: Sendable {
     case succeed
     /// The user's codes cannot be reported, for a reason this SDK version does not know: their
     /// ``VeraHub/CouponCode/codeReport`` is not allowed and has no `nextReportAt`, also for a
-    /// code a reveal gives. A report anyway answers ``VeraHub/CodeReportResult/notAllowed``.
+    /// code a reveal gives. A report of a code that has not expired answers
+    /// ``VeraHub/CodeReportResult/notAllowed``.
     case notAllowed
     /// The codes the user holds when the preview starts have expired:
     /// ``VeraHub/CouponCode/isExpired`` is `true`, and a report answers
     /// ``VeraHub/CodeReportResult/expired``. A code a reveal gives is new, as on a deployment,
     /// which never gives an expired one.
     case expired
-    /// The codes say they can be reported, but a report is refused with this result, as when a
-    /// code expires, or VeraHub stops allowing its report, after your screen loaded it. An app
-    /// that disables or hides its report button for ``notAllowed`` and ``expired`` never sends a
-    /// report there; this case shows how it handles the result.
+    /// The codes that have not expired say they can be reported, but a report is refused with
+    /// this result, as when a code expires, or VeraHub stops allowing its report, after your
+    /// screen loaded it. An app that disables or hides its report button for ``notAllowed`` and
+    /// ``expired`` never sends a report there; this case shows how it handles the result.
     ///
     /// ``Refusal/expired`` expires only the code reported: it then shows as expired, the others
     /// stay current until they are reported. ``Refusal/notAllowed`` stores nothing and leaves the

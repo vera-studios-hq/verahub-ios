@@ -158,7 +158,7 @@ public final class VeraHubClient: Sendable {
   /// The detail of an offer from a list by its id and the list's ``Offer/feedId``, for a detail
   /// screen that gets only plain values, so the open is traced to that list. A `nil` or empty
   /// `feedId` is the same as ``offerDetail(offerId:)``, and so is one longer than VeraHub takes
-  /// (64 characters). Views of the detail's offer are not counted; report them on the list's
+  /// (64 code points). Views of the detail's offer are not counted; report them on the list's
   /// offers.
   public func offerDetail(offerId: String, feedId: String?) async throws -> OfferDetail {
     // A feedId VeraHub would refuse is left out, so a value the app stored never fails the call.

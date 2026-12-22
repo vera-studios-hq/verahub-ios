@@ -105,7 +105,9 @@ the codes the user holds at the start expired, while a code revealed afterwards 
 of one answers `.notAllowed` or `.expired`. A button you disable or hide for these never sends that
 report, so `report: .refusedAtReport(.notAllowed)` and `.refusedAtReport(.expired)` keep the codes
 reportable and answer a report with that result instead, as when VeraHub refuses a code after your
-screen loaded it; after `.expired`, the reported code shows as expired.
+screen loaded it; after `.expired`, the reported code shows as expired. The sample's own expired
+code stays expired under every option: it cannot be reported, and a report of it answers
+`.expired`.
 
 ## Create the client for a signed-in user
 

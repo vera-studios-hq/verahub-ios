@@ -230,12 +230,12 @@ let firstCodes = try await couponCodes.loadNext()        // [CouponCode]
 let one = try await client.couponCode(couponCodeId: storedId)
 ```
 
-A reveal of a coupon the user holds a code of returns that code, `created: false`: a code they
-keep for good, or their latest while they wait for a new one (`couponCode.coupon.nextRevealAt`).
-So a repeated tap or a retry never gives a second code. Once the waiting period is over, though,
-a reveal gives a new code: that is why a screen that only shows a code reads it instead.
-`reveal(couponId:)` reveals by id, such as a coupon code's `coupon.id` when its `revealsNewCode`
-is `true`.
+A reveal of a coupon the user holds a code of returns that code, `created: false`: a code they keep
+for good, or their latest while they wait for a new one (`couponCode.coupon.nextRevealAt`). So a
+repeated tap or a retry never gives a second code. Once the waiting period is over, though, a reveal
+gives a new code if the coupon has one: that is why a screen that only shows a code reads it
+instead. `reveal(couponId:)` reveals by id, such as a coupon code's `coupon.id` when its
+`revealsNewCode` is `true`.
 
 Every coupon and coupon code carries a click-out. Open its `url` unaltered in the system browser
 or an in-app browser tab (`SFSafariViewController`), never in a web view. Do not store it: use the
@@ -324,9 +324,10 @@ app you release.
 
 Since 0.4.0, the `VeraHub` module ships a privacy manifest, `PrivacyInfo.xcprivacy`, which Xcode
 adds to your app's privacy report (archive the app, then Control-click the archive in the Organizer
-and choose **Generate Privacy Report**). The SDK calls none of Apple's required-reason APIs and
-does not track. VeraHub is the SDK's recipient, a third party for your app, so your app's privacy
-label in App Store Connect covers what the SDK sends. Declare each of these as **linked to the user** and **not used for tracking**:
+and choose **Generate Privacy Report**). The SDK calls none of Apple's required-reason APIs and does
+not track. VeraHub is the SDK's recipient, a third party for your app, so your app's privacy label
+in App Store Connect covers what the SDK sends. Declare each of these as **linked to the user** and
+**not used for tracking**:
 
 | Data type (App Store Connect)       | Purposes                     | What the SDK sends                                                                                 |
 | ----------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------- |

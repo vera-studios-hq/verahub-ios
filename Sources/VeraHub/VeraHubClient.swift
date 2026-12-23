@@ -17,7 +17,7 @@ import Foundation
 /// ```
 public final class VeraHubClient: Sendable {
   /// This SDK's version, as it names itself to VeraHub.
-  public static let sdkVersion = "0.3.1"
+  public static let sdkVersion = "0.4.0"
 
   /// The end user this client acts for.
   public let userId: String
